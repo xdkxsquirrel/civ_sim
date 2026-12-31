@@ -1,0 +1,37 @@
+{
+  "$schema_note": "Declarative architectural boundary rules enforced by scripts/check-boundary.{ps1,sh}. Configure paths and forbidden regex patterns for your language and architecture.",
+  "boundaries": [
+    {
+      "name": "game-core-isolation",
+      "description": "Keep civilization simulation independent of SDL3, the platform layer, graphics, OS and file I/O.",
+      "enabled": true,
+      "allowEmpty": true,
+      "paths": [
+        "src/game_core"
+      ],
+      "extensions": [
+        ".c",
+        ".cc",
+        ".cpp",
+        ".cxx",
+        ".h",
+        ".hh",
+        ".hpp",
+        ".hxx",
+        ".inl",
+        ".ipp"
+      ],
+      "forbiddenPatterns": [
+        {
+          "pattern": "^\\s*#\\s*include\\s*[<\"](?:[^>\"]*[/\\\\])?(?:platform_sdl3[/\\\\]|SDL|windows\\.h|winuser\\.h|unistd\\.h|d3d|dxgi|vulkan/|GL/|X11/)",
+          "caseInsensitive": true,
+          "message": "Keep SDL3, platform and graphics headers in src/platform_sdl3"
+        },
+        {
+          "pattern": "^\\s*#\\s*include\\s*[<\"](?:fstream|filesystem|iostream|cstdio|stdio\\.h)[>\"]",
+          "message": "Pass data to the simulation through explicit inputs instead of reading files or streams"
+        }
+      ]
+    }
+  ]
+}

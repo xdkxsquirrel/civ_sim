@@ -1,0 +1,37 @@
+# Secrets & local environment overrides (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.json
+
+# AI tool local runtime state & scratch files
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+.claude/launch.json
+.scratch/
+tmp/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/settings.json
+.idea/
+
+# Common build, cache, and dependency directories (trim or extend per stack)
+build/
+dist/
+out/
+target/
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage/
+*.log

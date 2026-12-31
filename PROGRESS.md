@@ -1,0 +1,52 @@
+# PROGRESS.md — Architectural & Interface Log
+
+Append-only log of completed tasks, architectural decisions, public interfaces, and build/verification conventions for downstream agents and contributors.
+
+> **How to use:** Read this file at the start of every session before editing code. At the end of every completed task, append one concise entry under **Task Log** — never rewrite historical entries except to correct factual errors.
+
+---
+
+## Architecture Overview
+
+Planned layout for `civ_sim`, following the C++17 and SDL3 conventions of `fant_game`.
+
+* **`src/game_core/`** — Deterministic simulation of populations, policies, resources and interactions on a shared map. The strict core uses bounded storage, no exceptions or RTTI, and no SDL3, OS or graphics headers.
+* **`src/platform_sdl3/`** — SDL3 window, event handling, timing, map rendering and external I/O.
+* **`tests/`** — CTest coverage for simulation rules, repeatable scenarios, boundary conditions and headless platform checks.
+
+## Build & Verification Conventions
+
+Run these checks from the repository root.
+
+* `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-workflow-health.ps1 -Strict`
+* `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-boundary.ps1`
+
+Once the CMake project and sources exist, use the following commands and the PowerShell clang-format and clang-tidy checks in [AGENTS.md](AGENTS.md) Section 2.
+
+* `cmake -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`
+* `cmake --build build -j`
+* `ctest --test-dir build --output-on-failure --no-tests=error`
+
+---
+
+## Task Log
+
+<!--
+### Issue #<N> — <Short descriptive title>
+* **Date:** 2026-12-31
+* **Changes:**
+  * Concise bullet summarizing files added/modified and behavior implemented.
+  * Concise bullet summarizing tests and edge cases verified.
+* **Public Interfaces / Targets Available:**
+  * `module::symbol` or CLI/API/build target introduced for downstream tasks.
+-->
+
+### Task 000 — Initialize the civ_sim project workflow
+* **Date:** 2026-12-31
+* **Changes:**
+  * Bootstrapped repository with `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `docs/memory/`, `docs/adr/`, `.agents/skills/`, `.github/` templates, and boundary/health verification scripts.
+  * Documented the simulation design in [README.md](README.md) and configured the planned C++17 and SDL3 development workflow. No game targets or public C++ interfaces exist yet.
+* **Public Interfaces / Targets Available:**
+  * `scripts/check-workflow-health.{ps1,sh}`
+  * `scripts/check-boundary.{ps1,sh}`
+  * `scripts/setup-github-labels.{ps1,sh}`

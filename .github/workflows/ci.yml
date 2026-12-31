@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-guardrails:
+    name: Workflow Health & Boundary Isolation
+    runs-on: ubuntu-latest
+    outputs:
+      has_cmake: ${{ steps.project.outputs.has_cmake }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check AI workflow structure and config health
+        run: bash ./scripts/check-workflow-health.sh --strict
+
+      - name: Check architectural boundary isolation
+        run: bash ./scripts/check-boundary.sh
+
+      # The design and workflow precede the first CMake project.
+      - name: Detect the game project
+        id: project
+        run: echo "has_cmake=${{ hashFiles('CMakeLists.txt') != '' }}" >> "$GITHUB_OUTPUT"
+
+  test-cpp:
+    name: C++17 Build, CTest & Clang Checks
+    needs: workflow-guardrails
+    if: needs.workflow-guardrails.outputs.has_cmake == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y ninja-build clang-format clang-tidy
+      - run: cmake -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - run: cmake --build build -j
+      - run: ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Check C++ formatting
+        run: find src tests -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.cc' -o -name '*.h' \) -exec clang-format --dry-run --Werror {} +
+      - name: Analyze the simulation core
+        run: find src/game_core -type f \( -name '*.cpp' -o -name '*.cc' \) -exec clang-tidy -p build --warnings-as-errors='*' {} +
