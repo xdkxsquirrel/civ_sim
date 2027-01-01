@@ -50,3 +50,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
   * `scripts/check-workflow-health.{ps1,sh}`
   * `scripts/check-boundary.{ps1,sh}`
   * `scripts/setup-github-labels.{ps1,sh}`
+
+### Issue #1 — Headless C++17 game core
+
+* **Date** — 2026-12-31
+* **Build** — CMake 3.24+ and Ninja build the static `game_core` target without SDL3. The public include directory is `src/game_core/`. CMake exports `compile_commands.json` for clang-tidy.
+* **Interface** — `world.hpp` exposes `game_core::Season`, `WorldDate`, `World` and `[[nodiscard]] World make_world() noexcept`. Each call returns an independent world with zero residents in spring of year one.
+* **Verification** — `ctest --test-dir build --output-on-failure --no-tests=error` runs `game_core_build` and `game_core_build_without_tests`. The latter configures a separate Ninja build with `BUILD_TESTING=OFF`.

@@ -1,0 +1,3 @@
+# Select a real analyzer even on toolchains that only enable compiler diagnostics.
+Checks: 'clang-analyzer-*'
+WarningsAsErrors: '*'
