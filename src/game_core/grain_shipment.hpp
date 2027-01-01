@@ -21,6 +21,14 @@ struct ExportPlan {
   std::uint32_t shipment{0U}; ///< Whole sacks bound for Ironfell.
 };
 
+/** @brief Opening allocation and closing balances for one grain transfer. */
+struct DeliveryLedger {
+  LocalAllocation local{};              ///< Reedbank before shipping.
+  std::uint32_t reedbank_stock{0U};     ///< Reserve plus unsent surplus.
+  std::uint32_t delivered{0U};          ///< Sacks received by Ironfell.
+  std::uint32_t ironfell_shortfall{0U}; ///< Import demand still unmet.
+};
+
 /**
  * @brief Feed Reedbank first, then protect as much of its reserve as possible.
  * @param inputs Validated winter quantities, including any explicit zeros.
@@ -35,6 +43,14 @@ allocate_local_grain(const WinterInputs &inputs) noexcept;
  * @return The local allocation and maximum feasible shipment, possibly zero.
  */
 [[nodiscard]] ExportPlan plan_grain_export(const WinterInputs &inputs) noexcept;
+
+/**
+ * @brief Account for one lossless shipment without changing the opening winter.
+ * @param inputs Validated quantities for this harvest in whole sacks.
+ * @return The completed ledger, including when no grain can move.
+ */
+[[nodiscard]] DeliveryLedger
+settle_grain_shipment(const WinterInputs &inputs) noexcept;
 
 } // namespace game_core
 
