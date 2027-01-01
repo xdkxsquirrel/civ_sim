@@ -15,6 +15,12 @@ struct LocalAllocation {
   std::uint32_t surplus{0U};         ///< Grain available for trade.
 };
 
+/** @brief Reedbank's allocation and the proposed cargo before any transfer. */
+struct ExportPlan {
+  LocalAllocation local{};    ///< Includes the full pre-shipment surplus.
+  std::uint32_t shipment{0U}; ///< Whole sacks bound for Ironfell.
+};
+
 /**
  * @brief Feed Reedbank first, then protect as much of its reserve as possible.
  * @param inputs Validated winter quantities, including any explicit zeros.
@@ -22,6 +28,13 @@ struct LocalAllocation {
  */
 [[nodiscard]] LocalAllocation
 allocate_local_grain(const WinterInputs &inputs) noexcept;
+
+/**
+ * @brief Plan one grain shipment through Crosswater without moving stock.
+ * @param inputs Validated winter quantities with Ironfell's order outstanding.
+ * @return The local allocation and maximum feasible shipment, possibly zero.
+ */
+[[nodiscard]] ExportPlan plan_grain_export(const WinterInputs &inputs) noexcept;
 
 } // namespace game_core
 

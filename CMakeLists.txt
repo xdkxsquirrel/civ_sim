@@ -119,6 +119,12 @@ if(BUILD_TESTING)
     target_compile_options(test_local_allocation PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME local_allocation COMMAND test_local_allocation)
 
+    # Check the single ferry route against surplus and import demand.
+    add_executable(test_export_limit tests/test_export_limit.cpp)
+    target_link_libraries(test_export_limit PRIVATE game_core)
+    target_compile_options(test_export_limit PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME export_limit COMMAND test_export_limit)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
