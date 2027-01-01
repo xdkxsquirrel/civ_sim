@@ -78,6 +78,17 @@ struct Settlement {
 /** @brief Result of registering a region or civilization. */
 enum class RecordStatus : std::uint8_t { Added, InvalidId, DuplicateId, Full };
 
+/** @brief Placement result with errors listed in validation order. */
+enum class PlacementStatus : std::uint8_t {
+  Placed,
+  InvalidId,
+  DuplicateId,
+  MissingRegion,
+  MissingOwner,
+  Full,
+  OccupiedRegion
+};
+
 /** @brief Independently copyable records keyed by type and world. */
 class WorldRecords {
 public:
@@ -97,6 +108,13 @@ public:
    * @return Added, or InvalidId, DuplicateId or Full in rejection order.
    */
   [[nodiscard]] RecordStatus add_civilization(CivilizationId id) noexcept;
+
+  /**
+   * @brief Place one town in a vacant region for a registered civilization.
+   * @param town New settlement with its own ID, region and governing owner.
+   * @return Placed or the first placement error. Rejection changes nothing.
+   */
+  [[nodiscard]] PlacementStatus place_settlement(Settlement town) noexcept;
 
   /**
    * @brief Look up a region in this world.
@@ -120,6 +138,15 @@ public:
    */
   [[nodiscard]] std::optional<Settlement>
   settlement(SettlementId id) const noexcept;
+
+  /**
+   * @brief Find the town occupying a region.
+   * @param site Region key in this world.
+   * @return A copy of the town or no value for a vacant or unknown site.
+   *         Confirm region(site) exists before treating a site as vacant.
+   */
+  [[nodiscard]] std::optional<Settlement>
+  settlement_in(RegionId site) const noexcept;
 
   /**
    * @brief Inspect region occupancy.

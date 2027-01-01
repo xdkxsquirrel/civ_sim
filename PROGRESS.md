@@ -120,3 +120,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — `World::records` owns a `WorldRecords` with four slots each for `Region`, `Civilization` and `Settlement`. Use `RegionId`, `CivilizationId` and `SettlementId` for their respective lookups. Reads return optional copies. Each collection exposes a count.
 * **Behavior** — `add_region` and `add_civilization` accept keys from 1 through 65,535. Only `RecordStatus::Added` changes the world. Rejections distinguish invalid, duplicate and excess entries in that order. Settlement storage stays empty until placement in #20. See [ADR-0004](docs/adr/0004-world-records.md).
 * **Verification** — `cmake --build build --target test_world_records` builds the headless test. `ctest --test-dir build -R '^world_records$' --output-on-failure --no-tests=error` checks sparse IDs, capacity, rejection, copy independence and season rollover.
+
+### Issue #20 — Settlement placement and ownership
+
+* **Date** — 2027-01-01
+* **Interface** — `WorldRecords::place_settlement(Settlement)` returns a `PlacementStatus`. Only `Placed` changes the world. `settlement_in(RegionId)` returns an optional copy of the occupant. Confirm `region(id)` exists before interpreting an empty result as a vacant site.
+* **Behavior** — Each town needs a unique nonzero ID, a registered region and a registered governing civilization. A civilization may govern several towns. Each region holds at most one town. After validating the ID and references, placement reports `Full` before `OccupiedRegion`.
+* **Verification** — `cmake --build build --target test_settlement_placement` builds the headless test. `ctest --test-dir build -R '^settlement_placement$' --output-on-failure --no-tests=error` checks ownership, rejection order, retry, copies and season transitions.

@@ -178,6 +178,43 @@ RecordStatus WorldRecords::add_civilization(const CivilizationId id) noexcept {
 }
 
 /**
+ * @brief Validate a town and both references before committing its record.
+ * @param town Settlement to place by value.
+ * @return Placed or the first identity, reference, capacity or site error.
+ */
+PlacementStatus WorldRecords::place_settlement(const Settlement town) noexcept {
+  // Reject reused identities even if the proposed region or owner changed.
+  if (town.id.value == 0U) {
+    return PlacementStatus::InvalidId;
+  }
+  if (settlement(town.id)) {
+    return PlacementStatus::DuplicateId;
+  }
+
+  // Both references must resolve in this world before we test occupancy.
+  if (!region(town.region)) {
+    return PlacementStatus::MissingRegion;
+  }
+  if (!civilization(town.owner)) {
+    return PlacementStatus::MissingOwner;
+  }
+
+  // A full collection takes precedence when every site is also occupied.
+  const auto vacant = std::find_if(
+      settlements_.begin(), settlements_.end(),
+      [](const Settlement &entry) noexcept { return entry.id.value == 0U; });
+  if (vacant == settlements_.end()) {
+    return PlacementStatus::Full;
+  }
+  if (settlement_in(town.region)) {
+    return PlacementStatus::OccupiedRegion;
+  }
+
+  *vacant = town;
+  return PlacementStatus::Placed;
+}
+
+/**
  * @brief Read a region by stable key.
  * @param id Region key in this world.
  * @return The registered region or no value for a missing key.
@@ -204,6 +241,22 @@ WorldRecords::civilization(const CivilizationId id) const noexcept {
 std::optional<Settlement>
 WorldRecords::settlement(const SettlementId id) const noexcept {
   return find_record(settlements_, id);
+}
+
+/**
+ * @brief Resolve occupancy from the stored settlement relationships.
+ * @param site Region whose occupant is requested.
+ * @return The matching town or no value if no town occupies the site.
+ */
+std::optional<Settlement>
+WorldRecords::settlement_in(const RegionId site) const noexcept {
+  // Skip unused slots so their default region cannot match a zero key.
+  for (const auto &town : settlements_) {
+    if (town.id.value != 0U && town.region.value == site.value) {
+      return town;
+    }
+  }
+  return std::nullopt;
 }
 
 /**
