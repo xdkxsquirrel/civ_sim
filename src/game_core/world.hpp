@@ -1,6 +1,8 @@
 #ifndef CIV_SIM_GAME_CORE_WORLD_HPP
 #define CIV_SIM_GAME_CORE_WORLD_HPP
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <random>
@@ -41,13 +43,117 @@ enum class DateOrder : std::uint8_t { Before, Same, After, Invalid };
  */
 [[nodiscard]] DateOrder compare_dates(WorldDate lhs, WorldDate rhs) noexcept;
 
-/** @brief Population, calendar and random stream owned by one simulation. */
+/** @brief Stable region key within a world. Zero is unassigned. */
+struct RegionId {
+  std::uint16_t value{0U};
+};
+
+/** @brief Stable civilization key within a world. Zero is unassigned. */
+struct CivilizationId {
+  std::uint16_t value{0U};
+};
+
+/** @brief Stable settlement key within a world. Zero is unassigned. */
+struct SettlementId {
+  std::uint16_t value{0U};
+};
+
+/** @brief A location that can exist before a town is founded. */
+struct Region {
+  RegionId id{};
+};
+
+/** @brief A government that can own settlements in this world. */
+struct Civilization {
+  CivilizationId id{};
+};
+
+/** @brief A town identified independently of its location and owner. */
+struct Settlement {
+  SettlementId id{};
+  RegionId region{};
+  CivilizationId owner{};
+};
+
+/** @brief Result of registering a region or civilization. */
+enum class RecordStatus : std::uint8_t { Added, InvalidId, DuplicateId, Full };
+
+/** @brief Independently copyable records keyed by type and world. */
+class WorldRecords {
+public:
+  // Budget one record of each type per planned Alder Valley location.
+  static constexpr std::size_t capacity{4U};
+
+  /**
+   * @brief Register a region without changing existing keys.
+   * @param id Region key to reserve.
+   * @return Added, or InvalidId, DuplicateId or Full in rejection order.
+   */
+  [[nodiscard]] RecordStatus add_region(RegionId id) noexcept;
+
+  /**
+   * @brief Register a governing civilization independently of regions.
+   * @param id Civilization key to reserve.
+   * @return Added, or InvalidId, DuplicateId or Full in rejection order.
+   */
+  [[nodiscard]] RecordStatus add_civilization(CivilizationId id) noexcept;
+
+  /**
+   * @brief Look up a region in this world.
+   * @param id Region key to resolve.
+   * @return A copy of the region or no value for zero or an unknown key.
+   */
+  [[nodiscard]] std::optional<Region> region(RegionId id) const noexcept;
+
+  /**
+   * @brief Look up a civilization in this world.
+   * @param id Civilization key to resolve.
+   * @return A copy of the civilization or no value for zero or an unknown key.
+   */
+  [[nodiscard]] std::optional<Civilization>
+  civilization(CivilizationId id) const noexcept;
+
+  /**
+   * @brief Look up a settlement in this world.
+   * @param id Settlement key to resolve.
+   * @return A copy of the town or no value for zero or an unknown key.
+   */
+  [[nodiscard]] std::optional<Settlement>
+  settlement(SettlementId id) const noexcept;
+
+  /**
+   * @brief Inspect region occupancy.
+   * @return Number of registered regions, including vacant sites.
+   */
+  [[nodiscard]] std::size_t region_count() const noexcept;
+
+  /**
+   * @brief Inspect civilization occupancy.
+   * @return Number of registered civilizations.
+   */
+  [[nodiscard]] std::size_t civilization_count() const noexcept;
+
+  /**
+   * @brief Inspect settlement occupancy.
+   * @return Number of placed settlements.
+   */
+  [[nodiscard]] std::size_t settlement_count() const noexcept;
+
+private:
+  // An unassigned ID marks a free slot in each independent collection.
+  std::array<Region, capacity> regions_{};
+  std::array<Civilization, capacity> civilizations_{};
+  std::array<Settlement, capacity> settlements_{};
+};
+
+/** @brief Population, date, random stream and records of one simulation. */
 struct World {
   std::uint32_t population{0U};
   WorldDate date{};
   // Replay starts from the seed. A world copy resumes at the engine position.
   std::uint32_t seed{std::mt19937::default_seed};
   std::mt19937 random_engine{seed};
+  WorldRecords records{};
 };
 
 /**

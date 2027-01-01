@@ -113,3 +113,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — `SeasonState::history` owns a `SeasonHistory` with `size()`, `at(index)` and `truncated()`. Reads return an optional `SeasonEvent` by value, oldest first. The 34-record ring flags truncation on the first eviction. See [ADR-0003](docs/adr/0003-season-history.md).
 * **Behavior** — `advance_season` records each `EventKind::PopulationSet` with its zero-based command index for that date and one `EventKind::SeasonCompleted` without an index. Both store the opening date and before/after populations. Failed steps leave history unchanged.
 * **Verification** — `cmake --build build --target test_season_events` builds the headless test. `ctest --test-dir build -R '^season_events$' --output-on-failure --no-tests=error` checks exact records, wraparound, rollback, retry and replay.
+
+### Issue #19 — Stable world records
+
+* **Date** — 2027-01-01
+* **Interface** — `World::records` owns a `WorldRecords` with four slots each for `Region`, `Civilization` and `Settlement`. Use `RegionId`, `CivilizationId` and `SettlementId` for their respective lookups. Reads return optional copies. Each collection exposes a count.
+* **Behavior** — `add_region` and `add_civilization` accept keys from 1 through 65,535. Only `RecordStatus::Added` changes the world. Rejections distinguish invalid, duplicate and excess entries in that order. Settlement storage stays empty until placement in #20. See [ADR-0004](docs/adr/0004-world-records.md).
+* **Verification** — `cmake --build build --target test_world_records` builds the headless test. `ctest --test-dir build -R '^world_records$' --output-on-failure --no-tests=error` checks sparse IDs, capacity, rejection, copy independence and season rollover.
