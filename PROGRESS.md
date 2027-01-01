@@ -85,3 +85,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — `world.hpp` adds `game_core::is_valid_date`, `next_season` and `compare_dates`. The functions take dates by value. `DateOrder` distinguishes `Before`, `Same`, `After` and `Invalid`.
 * **Behavior** — Spring follows winter in the next year. Year zero and unknown seasons are invalid. Winter of `UINT32_MAX` is valid but has no successor. `next_season` returns an empty optional for invalid input or overflow.
 * **Verification** — `ctest --test-dir build -R '^season_calendar$' --output-on-failure --no-tests=error` checks two years of transitions, date ordering, invalid inputs and the year limit.
+
+### Issue #10 — Reproducible gameplay draws
+
+* **Date** — 2026-12-31
+* **Interface** — `game_core::make_world(std::uint32_t seed)` accepts every 32-bit unsigned seed. `World{}` and `make_world()` use 5489. `game_core::next_random(World &)` returns one raw 32-bit draw.
+* **Behavior** — Each world stores its original seed and current `std::mt19937` state. Copying resumes the stream independently. Recreating from the seed restarts it. See [ADR-0001](docs/adr/0001-world-random-stream.md).
+* **Verification** — `ctest --test-dir build -R '^world_random$' --output-on-failure --no-tests=error` checks known draws, interleaving, copies and replay across the first engine state refresh.

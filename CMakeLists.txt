@@ -58,6 +58,12 @@ if(BUILD_TESTING)
     target_compile_options(test_season_calendar PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME season_calendar COMMAND test_season_calendar)
 
+    # Pin raw draws and the independence of each world's random stream.
+    add_executable(test_world_random tests/test_world_random.cpp)
+    target_link_libraries(test_world_random PRIVATE game_core)
+    target_compile_options(test_world_random PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME world_random COMMAND test_world_random)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
