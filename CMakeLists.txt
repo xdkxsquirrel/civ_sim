@@ -86,6 +86,12 @@ if(BUILD_TESTING)
     target_compile_options(test_season_events PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME season_events COMMAND test_season_events)
 
+    # Verify stable identities and independent storage across world copies.
+    add_executable(test_world_records tests/test_world_records.cpp)
+    target_link_libraries(test_world_records PRIVATE game_core)
+    target_compile_options(test_world_records PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME world_records COMMAND test_world_records)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"

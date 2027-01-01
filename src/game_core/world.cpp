@@ -24,6 +24,77 @@ constexpr std::array season_order{Season::Spring, Season::Summer,
   return std::find(season_order.cbegin(), season_order.cend(), date.season);
 }
 
+/**
+ * @brief Resolve a sparse key within a single fixed collection.
+ * @tparam Record Record type that determines the accepted key type.
+ * @param entries Slots belonging to one world.
+ * @param id Key to match independently of insertion order.
+ * @return A matching record by value or no value for an unassigned key.
+ */
+template <typename Record>
+[[nodiscard]] std::optional<Record>
+find_record(const std::array<Record, WorldRecords::capacity> &entries,
+            const decltype(Record::id) id) noexcept {
+  // An empty slot must never resolve as a record with ID zero.
+  if (id.value == 0U) {
+    return std::nullopt;
+  }
+  // A valid key can exceed the array bounds, so search by stored identity.
+  for (const auto &entry : entries) {
+    if (entry.id.value == id.value) {
+      return entry;
+    }
+  }
+  return std::nullopt;
+}
+
+/**
+ * @brief Insert a new record only after validating its identity.
+ * @tparam Record Region or civilization to register.
+ * @param entries Destination slots, unchanged on rejection.
+ * @param record Complete record to store by value.
+ * @return Added or the first ID or capacity error.
+ */
+template <typename Record>
+[[nodiscard]] RecordStatus
+add_record(std::array<Record, WorldRecords::capacity> &entries,
+           const Record record) noexcept {
+  // Invalid and duplicate keys retain their meaning in a full collection.
+  if (record.id.value == 0U) {
+    return RecordStatus::InvalidId;
+  }
+  if (find_record(entries, record.id)) {
+    return RecordStatus::DuplicateId;
+  }
+  // The first unassigned slot is the only write on success.
+  for (auto &entry : entries) {
+    if (entry.id.value == 0U) {
+      entry = record;
+      return RecordStatus::Added;
+    }
+  }
+  return RecordStatus::Full;
+}
+
+/**
+ * @brief Count occupied slots without a second mutable source of truth.
+ * @tparam Record Kind of record stored in each slot.
+ * @param entries Fixed collection to inspect.
+ * @return The number of assigned keys, bounded by the collection capacity.
+ */
+template <typename Record>
+[[nodiscard]] std::size_t record_count(
+    const std::array<Record, WorldRecords::capacity> &entries) noexcept {
+  std::size_t count{0U};
+  // Only registered entries contribute to the count.
+  for (const auto &entry : entries) {
+    if (entry.id.value != 0U) {
+      ++count;
+    }
+  }
+  return count;
+}
+
 } // namespace
 
 /**
@@ -86,6 +157,77 @@ DateOrder compare_dates(const WorldDate lhs, const WorldDate rhs) noexcept {
     return DateOrder::Same;
   }
   return left < right ? DateOrder::Before : DateOrder::After;
+}
+
+/**
+ * @brief Register a site without placing a settlement.
+ * @param id World-local region key.
+ * @return Added or the first identity or capacity error.
+ */
+RecordStatus WorldRecords::add_region(const RegionId id) noexcept {
+  return add_record(regions_, Region{id});
+}
+
+/**
+ * @brief Register a government without assigning it any towns.
+ * @param id World-local civilization key.
+ * @return Added or the first identity or capacity error.
+ */
+RecordStatus WorldRecords::add_civilization(const CivilizationId id) noexcept {
+  return add_record(civilizations_, Civilization{id});
+}
+
+/**
+ * @brief Read a region by stable key.
+ * @param id Region key in this world.
+ * @return The registered region or no value for a missing key.
+ */
+std::optional<Region> WorldRecords::region(const RegionId id) const noexcept {
+  return find_record(regions_, id);
+}
+
+/**
+ * @brief Read a civilization by stable key.
+ * @param id Civilization key in this world.
+ * @return The registered civilization or no value for a missing key.
+ */
+std::optional<Civilization>
+WorldRecords::civilization(const CivilizationId id) const noexcept {
+  return find_record(civilizations_, id);
+}
+
+/**
+ * @brief Read a town by stable key.
+ * @param id Settlement key in this world.
+ * @return The placed settlement or no value for a missing key.
+ */
+std::optional<Settlement>
+WorldRecords::settlement(const SettlementId id) const noexcept {
+  return find_record(settlements_, id);
+}
+
+/**
+ * @brief Count sites regardless of settlement placement.
+ * @return Number of assigned region keys.
+ */
+std::size_t WorldRecords::region_count() const noexcept {
+  return record_count(regions_);
+}
+
+/**
+ * @brief Count governments regardless of settlement ownership.
+ * @return Number of assigned civilization keys.
+ */
+std::size_t WorldRecords::civilization_count() const noexcept {
+  return record_count(civilizations_);
+}
+
+/**
+ * @brief Count placed towns.
+ * @return Number of assigned settlement keys.
+ */
+std::size_t WorldRecords::settlement_count() const noexcept {
+  return record_count(settlements_);
 }
 
 /**
