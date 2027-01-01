@@ -92,6 +92,12 @@ if(BUILD_TESTING)
     target_compile_options(test_world_records PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME world_records COMMAND test_world_records)
 
+    # Check ownership, site occupancy and rejection through the real core.
+    add_executable(test_settlement_placement tests/test_settlement_placement.cpp)
+    target_link_libraries(test_settlement_placement PRIVATE game_core)
+    target_compile_options(test_settlement_placement PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME settlement_placement COMMAND test_settlement_placement)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
