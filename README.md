@@ -17,7 +17,7 @@ Follow the river upstream. A poor harvest has left the farming towns with less g
 
 ## Project Status
 
-**Design stage.** This repository contains the game concept and development workflow. There is no playable build yet. The controls, screens and simulation rules below describe the intended experience. The valley, its inhabitants and the numbers in the examples are fictional.
+**Early development.** The headless C++17 library creates an empty world in spring of year one. There is no playable build yet. The controls, screens and simulation rules below describe the intended experience. The valley, its inhabitants and the numbers in the examples are fictional.
 
 ---
 
@@ -418,17 +418,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-boundary.ps1
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 ```
 
-### Planned game toolchain
+### Game toolchain
 
 | Tool | Role |
 |---|---|
 | **C++17** | Game and platform code |
-| **SDL3** | Native window, input, timing and rendering |
+| **SDL3** | Planned for the desktop window, input, timing and rendering |
 | **CMake 3.24+ and Ninja** | Configure targets, generate the compilation database and build the game |
 | **CTest** | Run automated simulation and platform tests |
 | **clang-format and clang-tidy** | Check formatting and analyze the strict simulation core |
 
-The commands below require a root `CMakeLists.txt`, source files and registered tests. Those files have yet to be created.
+The commands below build the static `game_core` library and run its build checks without SDL3. To build only the library, add `-DBUILD_TESTING=OFF` when configuring a separate build directory and omit the CTest step.
 
 ```powershell
 cmake -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
