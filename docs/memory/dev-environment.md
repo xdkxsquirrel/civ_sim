@@ -26,3 +26,12 @@ updated: 2026-12-31
 **Why** — `check_cxx_compiler_flag` caches its result by variable name. A scratch configure accepted an unsupported option after the same build directory had passed with the previous list.
 
 **How to apply** — Keep `GAME_CORE_CHECKED_OPTIONS` in sync with the probed flags. When changing the policy, verify that an invalid flag fails configuration in both a fresh and a previously configured directory. Related to [[INDEX]].
+
+## Quality check failure modes
+
+* **PowerShell 5.1** — Under strict mode, `Get-Content` returns a scalar for a one-line file. Reading its `.Count` in `scripts/check-boundary.ps1` raised `PropertyNotFoundStrict` for both a clean file and a forbidden include. Use `@(Get-Content ...)` for an indexable collection.
+* **clang-tidy 22.1.7** — Removing `command` from an isolated Ninja database produced `Running without flags.` and exit code 0. Validate the database entries and coverage of core sources before analysis.
+
+**Why** — An exit code alone can mask either a broken check or a missing diagnostic.
+
+**How to apply** — Run `ctest --test-dir build -R '^game_core_quality$' --output-on-failure --no-tests=error`. Keep clean controls and require the intended diagnostic for each rejection. Related to [[INDEX]].

@@ -91,7 +91,8 @@ foreach ($boundary in $config.boundaries) {
     foreach ($filePath in $matchedFiles) {
         $totalFilesChecked += 1
         $relFile = $filePath.Substring($ProjectRoot.Length).TrimStart('\', '/')
-        $lines = Get-Content -LiteralPath $filePath -Encoding UTF8
+        # Keep empty and single-line files indexable under PowerShell 5.1 strict mode.
+        $lines = @(Get-Content -LiteralPath $filePath -Encoding UTF8)
 
         for ($lineIdx = 0; $lineIdx -lt $lines.Count; $lineIdx++) {
             $lineText = $lines[$lineIdx]

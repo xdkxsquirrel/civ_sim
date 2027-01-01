@@ -13,8 +13,6 @@ jobs:
   workflow-guardrails:
     name: Workflow Health & Boundary Isolation
     runs-on: ubuntu-latest
-    outputs:
-      has_cmake: ${{ steps.project.outputs.has_cmake }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,24 +23,29 @@ jobs:
       - name: Check architectural boundary isolation
         run: bash ./scripts/check-boundary.sh
 
-      # The design and workflow precede the first CMake project.
-      - name: Detect the game project
-        id: project
-        run: echo "has_cmake=${{ hashFiles('CMakeLists.txt') != '' }}" >> "$GITHUB_OUTPUT"
-
   test-cpp:
     name: C++17 Build, CTest & Clang Checks
     needs: workflow-guardrails
-    if: needs.workflow-guardrails.outputs.has_cmake == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update
       - run: sudo apt-get install -y ninja-build clang-format clang-tidy
-      - run: cmake -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - run: cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON
       - run: cmake --build build -j
-      - run: ctest --test-dir build --output-on-failure --no-tests=error
-      - name: Check C++ formatting
-        run: find src tests -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.cc' -o -name '*.h' \) -exec clang-format --dry-run --Werror {} +
-      - name: Analyze the simulation core
-        run: find src/game_core -type f \( -name '*.cpp' -o -name '*.cc' \) -exec clang-tidy -p build --warnings-as-errors='*' {} +
+      - name: Run the full suite including game_core_quality
+        run: |
+          ctest --test-dir build --output-on-failure --no-tests=error --output-junit "$PWD/build/results.xml"
+          # Require a passing result for each core check even if other tests still run.
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "game_core_build", "game_core_build_without_tests", "game_core_strict_options",
+              "world_initial_state", "game_core_quality",
+          }
+          passed = {case.attrib["name"] for case in ET.parse("build/results.xml").iter("testcase")
+                    if case.get("status") == "run"}
+          if required - passed:
+              raise SystemExit(f"Missing or skipped tests: {sorted(required - passed)}")
+          PY

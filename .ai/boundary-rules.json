@@ -5,7 +5,7 @@
       "name": "game-core-isolation",
       "description": "Keep civilization simulation independent of SDL3, the platform layer, graphics, OS and file I/O.",
       "enabled": true,
-      "allowEmpty": true,
+      "allowEmpty": false,
       "paths": [
         "src/game_core"
       ],

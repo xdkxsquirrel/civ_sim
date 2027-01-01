@@ -71,3 +71,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Target** — With `BUILD_TESTING=ON`, `test_world_initial_state` links directly to `game_core` and runs without SDL3. No public interface changes.
 * **Behavior** — The test checks zero residents, year one and spring, then verifies that changing one world leaves other worlds independent. It rejects altered field values even with `NDEBUG`.
 * **Verification** — `ctest --test-dir build -R '^world_initial_state$' --output-on-failure --no-tests=error`
+
+### Issue #4 — Required headless quality checks
+
+* **Date** — 2026-12-31
+* **CI** — Pull requests and pushes to `main` must build the CMake project and run all five core tests. Both boundary scripts reject an empty or missing `src/game_core/`.
+* **Target** — `game_core_quality` checks C++ formatting, core compilation database coverage, clang-tidy and platform isolation. Isolated fixtures in the build directory verify that the tools reject specific violations. No public C++ interfaces changed.
+* **Verification** — `ctest --test-dir build -R '^game_core_quality$' --output-on-failure --no-tests=error` runs just the quality checks. The full suite includes them automatically.
