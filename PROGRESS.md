@@ -99,3 +99,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — `commands.hpp` adds `game_core::DatedCommand`, `QueueStatus` and a copyable `CommandQueue` with `enqueue`, `size`, `at` and `pop_front`. Population edits require both a date and an amount, including explicit zero.
 * **Behavior** — The queue holds 16 edits in date order. Ties retain submission order, including duplicates. Invalid dates, past edits and overflow leave pending edits unchanged. Scheduling never changes the world.
 * **Verification** — `ctest --test-dir build -R '^dated_commands$' --output-on-failure --no-tests=error` checks ordering, independent copies, rejection priority, read bounds and slot reuse.
+
+### Issue #12 — Advance one season from a shared opening world
+
+* **Date** — 2027-01-01
+* **Interface** — `season.hpp` adds `game_core::SeasonState` (world and pending commands), `StepStatus` and `advance_season(state, settlement_count, rule)`. A pure `SettlementRule` returns an optional signed population change for each of up to four slots (`max_settlements`). Zero slots need no rule.
+* **Behavior** — All slots see the same world after due edits. Only a valid final population advances the date and consumes those edits. Failures preserve the entire input for retry. The random stream never advances. See [ADR-0002](docs/adr/0002-season-update.md).
+* **Verification** — `cmake --build build --target test_season_update` builds the headless test. `ctest --test-dir build -R '^season_update$' --output-on-failure --no-tests=error` checks ordering, grouping, limits, rollback and retry.
