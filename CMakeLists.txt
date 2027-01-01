@@ -39,6 +39,7 @@ add_library(game_core STATIC
     src/game_core/commands.cpp
     src/game_core/season.cpp
     src/game_core/alder_valley.cpp
+    src/game_core/winter_inputs.cpp
 )
 target_link_libraries(game_core PRIVATE game_core_strict_options)
 target_include_directories(game_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/game_core")
@@ -104,6 +105,12 @@ if(BUILD_TESTING)
     target_link_libraries(test_alder_valley PRIVATE game_core)
     target_compile_options(test_alder_valley PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME alder_valley COMMAND test_alder_valley)
+
+    # Check the editable winter inputs against a fresh copy of the valley.
+    add_executable(test_winter_inputs tests/test_winter_inputs.cpp)
+    target_link_libraries(test_winter_inputs PRIVATE game_core)
+    target_compile_options(test_winter_inputs PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME winter_inputs COMMAND test_winter_inputs)
 
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
