@@ -46,6 +46,12 @@ set_target_properties(game_core PROPERTIES
 
 # Keep the library usable on its own without registering any test targets.
 if(BUILD_TESTING)
+    # Exercise the public factory through the same library a game client links.
+    add_executable(test_world_initial_state tests/test_world_initial_state.cpp)
+    target_link_libraries(test_world_initial_state PRIVATE game_core)
+    target_compile_options(test_world_initial_state PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME world_initial_state COMMAND test_world_initial_state)
+
     # Compile a consumer against the public API to catch leaked usage requirements.
     set(consumer_source "${CMAKE_CURRENT_BINARY_DIR}/core_consumer.cpp")
     file(GENERATE OUTPUT "${consumer_source}" CONTENT "#include \"world.hpp\"\n")

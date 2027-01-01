@@ -64,3 +64,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Build** — The private `game_core_strict_options` interface target enables the game warning policy and disables exceptions and RTTI for `game_core`. Configuration checks that the compiler supports the full flag list. Public interfaces are unchanged.
 * **Analysis** — Extended `.clang-tidy` with bugprone, CERT, C++ Core Guidelines, HICPP and selected modernization checks. The header filter covers both Windows and Unix paths.
 * **Verification** — `ctest --test-dir build -R '^game_core_strict_options$' --output-on-failure --no-tests=error` checks the exported core commands, a separate consumer and isolated invalid flag combinations.
+
+### Issue #3 — Initial world state and independence
+
+* **Date** — 2026-12-31
+* **Target** — With `BUILD_TESTING=ON`, `test_world_initial_state` links directly to `game_core` and runs without SDL3. No public interface changes.
+* **Behavior** — The test checks zero residents, year one and spring, then verifies that changing one world leaves other worlds independent. It rejects altered field values even with `NDEBUG`.
+* **Verification** — `ctest --test-dir build -R '^world_initial_state$' --output-on-failure --no-tests=error`
