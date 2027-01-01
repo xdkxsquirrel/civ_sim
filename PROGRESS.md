@@ -92,3 +92,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — `game_core::make_world(std::uint32_t seed)` accepts every 32-bit unsigned seed. `World{}` and `make_world()` use 5489. `game_core::next_random(World &)` returns one raw 32-bit draw.
 * **Behavior** — Each world stores its original seed and current `std::mt19937` state. Copying resumes the stream independently. Recreating from the seed restarts it. See [ADR-0001](docs/adr/0001-world-random-stream.md).
 * **Verification** — `ctest --test-dir build -R '^world_random$' --output-on-failure --no-tests=error` checks known draws, interleaving, copies and replay across the first engine state refresh.
+
+### Issue #11 — Dated command queue
+
+* **Date** — 2027-01-01
+* **Interface** — `commands.hpp` adds `game_core::DatedCommand`, `QueueStatus` and a copyable `CommandQueue` with `enqueue`, `size`, `at` and `pop_front`. Population edits require both a date and an amount, including explicit zero.
+* **Behavior** — The queue holds 16 edits in date order. Ties retain submission order, including duplicates. Invalid dates, past edits and overflow leave pending edits unchanged. Scheduling never changes the world.
+* **Verification** — `ctest --test-dir build -R '^dated_commands$' --output-on-failure --no-tests=error` checks ordering, independent copies, rejection priority, read bounds and slot reuse.

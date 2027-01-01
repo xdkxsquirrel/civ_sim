@@ -34,7 +34,7 @@ endif()
 add_library(game_core_strict_options INTERFACE)
 target_compile_options(game_core_strict_options INTERFACE ${core_options})
 
-add_library(game_core STATIC src/game_core/world.cpp)
+add_library(game_core STATIC src/game_core/world.cpp src/game_core/commands.cpp)
 target_link_libraries(game_core PRIVATE game_core_strict_options)
 target_include_directories(game_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/game_core")
 target_compile_features(game_core PUBLIC cxx_std_17)
@@ -63,6 +63,12 @@ if(BUILD_TESTING)
     target_link_libraries(test_world_random PRIVATE game_core)
     target_compile_options(test_world_random PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME world_random COMMAND test_world_random)
+
+    # Exercise chronological ordering and rejection through the core API.
+    add_executable(test_dated_commands tests/test_dated_commands.cpp)
+    target_link_libraries(test_dated_commands PRIVATE game_core)
+    target_compile_options(test_dated_commands PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME dated_commands COMMAND test_dated_commands)
 
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
