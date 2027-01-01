@@ -106,3 +106,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — `season.hpp` adds `game_core::SeasonState` (world and pending commands), `StepStatus` and `advance_season(state, settlement_count, rule)`. A pure `SettlementRule` returns an optional signed population change for each of up to four slots (`max_settlements`). Zero slots need no rule.
 * **Behavior** — All slots see the same world after due edits. Only a valid final population advances the date and consumes those edits. Failures preserve the entire input for retry. The random stream never advances. See [ADR-0002](docs/adr/0002-season-update.md).
 * **Verification** — `cmake --build build --target test_season_update` builds the headless test. `ctest --test-dir build -R '^season_update$' --output-on-failure --no-tests=error` checks ordering, grouping, limits, rollback and retry.
+
+### Issue #13 — Bounded season history
+
+* **Date** — 2027-01-01
+* **Interface** — `SeasonState::history` owns a `SeasonHistory` with `size()`, `at(index)` and `truncated()`. Reads return an optional `SeasonEvent` by value, oldest first. The 34-record ring flags truncation on the first eviction. See [ADR-0003](docs/adr/0003-season-history.md).
+* **Behavior** — `advance_season` records each `EventKind::PopulationSet` with its zero-based command index for that date and one `EventKind::SeasonCompleted` without an index. Both store the opening date and before/after populations. Failed steps leave history unchanged.
+* **Verification** — `cmake --build build --target test_season_events` builds the headless test. `ctest --test-dir build -R '^season_events$' --output-on-failure --no-tests=error` checks exact records, wraparound, rollback, retry and replay.

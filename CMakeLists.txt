@@ -80,6 +80,12 @@ if(BUILD_TESTING)
     target_compile_options(test_season_update PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME season_update COMMAND test_season_update)
 
+    # Check committed history through the same season transition as gameplay.
+    add_executable(test_season_events tests/test_season_events.cpp)
+    target_link_libraries(test_season_events PRIVATE game_core)
+    target_compile_options(test_season_events PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME season_events COMMAND test_season_events)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"

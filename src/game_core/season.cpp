@@ -1,50 +1,77 @@
 #include "season.hpp"
 
+#include <iterator>
 #include <limits>
 
 namespace game_core {
 namespace {
 
 /**
- * @brief Apply today's population edits in submission order on a private copy.
- * @param candidate State being prepared for settlement evaluation.
- * @return False if a pending command is stale or cannot be consumed.
+ * @brief Identify the leading commands for the opening date.
+ * @param state World and queue before applying any edits.
+ * @return Number due today, or no value for stale or unreadable commands.
  */
-[[nodiscard]] bool apply_due_commands(SeasonState &candidate) noexcept {
-  // Save the original count because each applied edit shrinks the queue.
-  const auto count = candidate.pending.size();
+[[nodiscard]] std::optional<std::size_t>
+due_command_count(const SeasonState &state) noexcept {
+  // The queue is chronological, so the first future edit ends today's work.
+  const auto count = state.pending.size();
   for (std::size_t i = 0U; i < count; ++i) {
-    const auto front = candidate.pending.at(0U);
-    if (!front) {
-      return false;
+    const auto edit = state.pending.at(i);
+    if (!edit) {
+      return std::nullopt;
     }
 
-    // The queue is chronological, so the first future edit ends today's work.
-    switch (compare_dates(front->effective, candidate.world.date)) {
+    // Reject stale edits before staging any changes to the history.
+    switch (compare_dates(edit->effective, state.world.date)) {
     case DateOrder::Invalid:
     case DateOrder::Before:
-      return false;
+      return std::nullopt;
     case DateOrder::After:
-      return true;
+      return i;
     case DateOrder::Same:
       break;
     }
-
-    // Assign each edit in turn so the final edit on this date wins.
-    const auto edit = candidate.pending.pop_front();
-    if (!edit) {
-      return false;
-    }
-    candidate.world.population = edit->population;
   }
-  return true;
+  return count;
 }
 
 } // namespace
 
 /**
+ * @brief Read by chronological position across the end of the ring.
+ * @param index Zero-based offset from the oldest event.
+ * @return The retained record by value, or no value for an invalid offset.
+ */
+std::optional<SeasonEvent>
+SeasonHistory::at(const std::size_t index) const noexcept {
+  // Reject arbitrary indices before adding two offsets below capacity.
+  if (index >= count_) {
+    return std::nullopt;
+  }
+  const auto slot = (oldest_ + index) % capacity;
+  return *std::next(events_.cbegin(), static_cast<std::ptrdiff_t>(slot));
+}
+
+/**
+ * @brief Append in constant space and retain the newest records.
+ * @param event Command or completion from the season being resolved.
+ */
+void SeasonHistory::append(const SeasonEvent &event) noexcept {
+  // At capacity the write wraps to the oldest slot, replacing just that event.
+  const auto slot = (oldest_ + count_) % capacity;
+  *std::next(events_.begin(), static_cast<std::ptrdiff_t>(slot)) = event;
+  // Filling the last free slot loses nothing. Only an overwrite discards data.
+  if (count_ == capacity) {
+    oldest_ = (oldest_ + 1U) % capacity;
+    truncated_ = true;
+  } else {
+    ++count_;
+  }
+}
+
+/**
  * @brief Stage dated edits and settlement changes before publishing a new date.
- * @param state Current world and queue, unchanged on failure.
+ * @param state Current world, queue and history, unchanged on failure.
  * @param settlement_count Number of slots sharing the opening world.
  * @param rule Pure settlement callback, required for nonempty batches.
  * @return Advanced or the first validation or evaluation error.
@@ -66,10 +93,21 @@ StepStatus advance_season(SeasonState &state,
     return StepStatus::InvalidBatch;
   }
 
-  // Discard this copy on failure so a retry sees the original commands.
-  auto candidate = state;
-  if (!apply_due_commands(candidate)) {
+  const auto due = due_command_count(state);
+  if (!due) {
     return StepStatus::StaleCommand;
+  }
+
+  // Record every edit, including no-ops, before replacing the prior value.
+  auto candidate = state;
+  for (std::size_t i = 0U; i < *due; ++i) {
+    const auto edit = candidate.pending.pop_front();
+    if (!edit) {
+      return StepStatus::StaleCommand;
+    }
+    candidate.history.append({candidate.world.date, EventKind::PopulationSet,
+                              candidate.world.population, edit->population, i});
+    candidate.world.population = edit->population;
   }
 
   // A 32-bit population and four signed 32-bit changes fit in a signed 64-bit
@@ -88,7 +126,11 @@ StepStatus advance_season(SeasonState &state,
   if (total < 0 || total > std::numeric_limits<std::uint32_t>::max()) {
     return StepStatus::PopulationOutOfRange;
   }
-  candidate.world.population = static_cast<std::uint32_t>(total);
+  // Complete the opening season before moving the world to its successor.
+  const auto population = static_cast<std::uint32_t>(total);
+  candidate.history.append({opening.date, EventKind::SeasonCompleted,
+                            opening.population, population, std::nullopt});
+  candidate.world.population = population;
   candidate.world.date = *successor;
   state = candidate;
   return StepStatus::Advanced;
