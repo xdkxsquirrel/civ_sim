@@ -19,4 +19,10 @@ updated: 2026-12-31
 
 **Why** — Treating warnings as errors does not select any analysis checks.
 
-**How to apply** — After configuring the build, run `clang-tidy -p build --list-checks src/game_core/world.cpp` and the static analysis command in [AGENTS.md](../../AGENTS.md). Related to [[INDEX]].
+**How to apply** — After configuring the build, run `clang-tidy -p build --list-checks src/game_core/world.cpp` and the static analysis command in [AGENTS.md](../../AGENTS.md).
+
+## CMake compiler checks
+
+**Why** — `check_cxx_compiler_flag` caches its result by variable name. A scratch configure accepted an unsupported option after the same build directory had passed with the previous list.
+
+**How to apply** — Keep `GAME_CORE_CHECKED_OPTIONS` in sync with the probed flags. When changing the policy, verify that an invalid flag fails configuration in both a fresh and a previously configured directory. Related to [[INDEX]].

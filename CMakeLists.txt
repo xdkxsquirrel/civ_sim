@@ -5,7 +5,37 @@ project(civ_sim LANGUAGES CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(CTest)
 
+# Probe the complete policy together so a compiler that ignores a warning flag
+# cannot silently produce a less strict core.
+if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$" OR
+   CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    message(FATAL_ERROR "game_core requires GCC or Clang with a GNU-style driver")
+endif()
+
+set(core_options
+    -fno-exceptions -fno-rtti
+    -Wall -Wextra -Wpedantic -Werror
+    -Wconversion -Wsign-conversion -Wdouble-promotion -Wshadow
+    -Wold-style-cast -Wnull-dereference -Wundef -Wswitch-enum
+    -Wformat=2 # Also diagnose unsafe or nonliteral format strings.
+)
+include(CheckCXXCompilerFlag)
+# CMake caches this probe by result name, even if the requested flags change.
+if(NOT "${GAME_CORE_CHECKED_OPTIONS}" STREQUAL "${core_options}")
+    unset(GAME_CORE_SUPPORTS_STRICT_OPTIONS CACHE)
+    set(GAME_CORE_CHECKED_OPTIONS "${core_options}" CACHE INTERNAL "Last probed core flags")
+endif()
+check_cxx_compiler_flag("${core_options}" GAME_CORE_SUPPORTS_STRICT_OPTIONS)
+if(NOT GAME_CORE_SUPPORTS_STRICT_OPTIONS)
+    message(FATAL_ERROR
+        "Cannot enforce game_core options with ${CMAKE_CXX_COMPILER}: ${core_options}")
+endif()
+
+add_library(game_core_strict_options INTERFACE)
+target_compile_options(game_core_strict_options INTERFACE ${core_options})
+
 add_library(game_core STATIC src/game_core/world.cpp)
+target_link_libraries(game_core PRIVATE game_core_strict_options)
 target_include_directories(game_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/game_core")
 target_compile_features(game_core PUBLIC cxx_std_17)
 set_target_properties(game_core PROPERTIES
@@ -16,6 +46,21 @@ set_target_properties(game_core PROPERTIES
 
 # Keep the library usable on its own without registering any test targets.
 if(BUILD_TESTING)
+    # Compile a consumer against the public API to catch leaked usage requirements.
+    set(consumer_source "${CMAKE_CURRENT_BINARY_DIR}/core_consumer.cpp")
+    file(GENERATE OUTPUT "${consumer_source}" CONTENT "#include \"world.hpp\"\n")
+    add_library(game_core_consumer OBJECT "${consumer_source}")
+    target_link_libraries(game_core_consumer PRIVATE game_core)
+
+    add_test(NAME game_core_strict_options
+        COMMAND "${CMAKE_COMMAND}"
+            "-DDATABASE=${CMAKE_BINARY_DIR}/compile_commands.json"
+            "-DCORE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+            "-DCORE_SOURCES=$<TARGET_PROPERTY:game_core,SOURCES>"
+            "-DCONSUMER=${consumer_source}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_game_core_options.cmake"
+    )
+
     add_test(NAME game_core_build
         COMMAND "${CMAKE_COMMAND}"
             "-DARCHIVE=$<TARGET_FILE:game_core>"
