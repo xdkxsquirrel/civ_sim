@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <random>
 
 namespace game_core {
 
@@ -40,17 +41,34 @@ enum class DateOrder : std::uint8_t { Before, Same, After, Invalid };
  */
 [[nodiscard]] DateOrder compare_dates(WorldDate lhs, WorldDate rhs) noexcept;
 
-/** @brief Population and calendar state owned by one simulation. */
+/** @brief Population, calendar and random stream owned by one simulation. */
 struct World {
   std::uint32_t population{0U};
   WorldDate date{};
+  // Replay starts from the seed. A world copy resumes at the engine position.
+  std::uint32_t seed{std::mt19937::default_seed};
+  std::mt19937 random_engine{seed};
 };
 
 /**
- * @brief Create a world without external inputs or fallible operations.
+ * @brief Start a world with the standard MT19937 default seed.
  * @return An independent, empty world in spring of year one.
  */
 [[nodiscard]] World make_world() noexcept;
+
+/**
+ * @brief Start a simulation with a reproducible gameplay stream.
+ * @param seed Original seed. Every 32-bit unsigned value is valid.
+ * @return An empty world in spring of year one with no draws consumed.
+ */
+[[nodiscard]] World make_world(std::uint32_t seed) noexcept;
+
+/**
+ * @brief Advance only the supplied world's gameplay stream by one draw.
+ * @param world Simulation that owns the engine.
+ * @return One raw 32-bit result, with no failure case.
+ */
+[[nodiscard]] std::uint32_t next_random(World &world) noexcept;
 
 } // namespace game_core
 

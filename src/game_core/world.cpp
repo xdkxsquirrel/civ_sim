@@ -94,4 +94,26 @@ DateOrder compare_dates(const WorldDate lhs, const WorldDate rhs) noexcept {
  */
 World make_world() noexcept { return World{}; }
 
+/**
+ * @brief Initialize the engine directly from the requested seed.
+ * @param seed Starting value, including zero.
+ * @return A fresh world at the start of its random sequence.
+ */
+World make_world(const std::uint32_t seed) noexcept {
+  return World{0U, WorldDate{}, seed};
+}
+
+/**
+ * @brief Consume one raw engine result without changing other world fields.
+ * @param world World whose stream advances.
+ * @return The next gameplay value over the full unsigned 32-bit range.
+ */
+std::uint32_t next_random(World &world) noexcept {
+  // The engine's result type can be wider than its 32-bit output range.
+  static_assert(std::mt19937::min() == 0U);
+  static_assert(std::mt19937::max() ==
+                std::numeric_limits<std::uint32_t>::max());
+  return static_cast<std::uint32_t>(world.random_engine());
+}
+
 } // namespace game_core
