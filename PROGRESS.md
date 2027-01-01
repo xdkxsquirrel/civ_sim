@@ -155,3 +155,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — In `grain_shipment.hpp`, `game_core::plan_grain_export(const WinterInputs &)` returns an `ExportPlan`. Its `local` field owns Reedbank's full allocation before shipping. Its `shipment` field gives the proposed cargo in whole sacks.
 * **Behavior** — The smallest of Reedbank's surplus, Ironfell's demand and Crosswater's shared ferry capacity limits the shipment. Zero is valid for each limit. Planning leaves the requests and grain balances unchanged.
 * **Verification** — `cmake --build build --target test_export_limit` builds the headless test. `ctest --test-dir build -R '^export_limit$' --output-on-failure --no-tests=error` checks each limit, ties, the first surplus sack, replay, count extremes and invalid capacity drafts.
+
+### Issue #29 — Grain delivery ledger
+
+* **Date** — 2027-01-01
+* **Interface** — In `grain_shipment.hpp`, `game_core::settle_grain_shipment(const WinterInputs &)` returns a `DeliveryLedger` with the opening `local` allocation, closing `reedbank_stock`, sacks `delivered` and `ironfell_shortfall`.
+* **Behavior** — One export plan determines both the debit from Reedbank and the credit to Ironfell. Closing stock includes the reserve and unsent surplus. Repeating the calculation leaves inputs and previous results unchanged.
+* **Verification** — `cmake --build build --target test_delivery_ledger` builds the headless test. `ctest --test-dir build -R '^delivery_ledger$' --output-on-failure --no-tests=error` checks grain and demand balances, partial and zero shipments, count limits, missing inputs and interleaved replay.

@@ -32,4 +32,19 @@ ExportPlan plan_grain_export(const WinterInputs &inputs) noexcept {
   return ExportPlan{local, shipment};
 }
 
+/**
+ * @brief Debit Reedbank and credit Ironfell for the same ferry cargo.
+ * @param inputs Validated starting quantities in whole sacks.
+ * @return The opening allocation, closing stock, delivery and unmet order.
+ */
+DeliveryLedger settle_grain_shipment(const WinterInputs &inputs) noexcept {
+  const auto plan = plan_grain_export(inputs);
+  // Local use cannot exceed the harvest. The remaining stock includes the
+  // reserve, and the plan limits cargo to the unreserved surplus and demand.
+  const auto after_local_use = inputs.harvest - plan.local.local_use;
+  const auto stock = after_local_use - plan.shipment;
+  const auto shortfall = inputs.import_demand - plan.shipment;
+  return DeliveryLedger{plan.local, stock, plan.shipment, shortfall};
+}
+
 } // namespace game_core

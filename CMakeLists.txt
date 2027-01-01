@@ -125,6 +125,12 @@ if(BUILD_TESTING)
     target_compile_options(test_export_limit PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME export_limit COMMAND test_export_limit)
 
+    # Account for the same cargo at both ends of the ferry route.
+    add_executable(test_delivery_ledger tests/test_delivery_ledger.cpp)
+    target_link_libraries(test_delivery_ledger PRIVATE game_core)
+    target_compile_options(test_delivery_ledger PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME delivery_ledger COMMAND test_delivery_ledger)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
