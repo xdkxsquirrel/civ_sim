@@ -52,6 +52,12 @@ if(BUILD_TESTING)
     target_compile_options(test_world_initial_state PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME world_initial_state COMMAND test_world_initial_state)
 
+    # Verify the shared calendar independently of the platform clock.
+    add_executable(test_season_calendar tests/test_season_calendar.cpp)
+    target_link_libraries(test_season_calendar PRIVATE game_core)
+    target_compile_options(test_season_calendar PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME season_calendar COMMAND test_season_calendar)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
