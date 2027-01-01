@@ -127,3 +127,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — `WorldRecords::place_settlement(Settlement)` returns a `PlacementStatus`. Only `Placed` changes the world. `settlement_in(RegionId)` returns an optional copy of the occupant. Confirm `region(id)` exists before interpreting an empty result as a vacant site.
 * **Behavior** — Each town needs a unique nonzero ID, a registered region and a registered governing civilization. A civilization may govern several towns. Each region holds at most one town. After validating the ID and references, placement reports `Full` before `OccupiedRegion`.
 * **Verification** — `cmake --build build --target test_settlement_placement` builds the headless test. `ctest --test-dir build -R '^settlement_placement$' --output-on-failure --no-tests=error` checks ownership, rejection order, retry, copies and season transitions.
+
+### Issue #21 — Alder Valley starting layout
+
+* **Date** — 2027-01-01
+* **Interface** — `game_core::make_alder_valley(std::uint32_t seed)` returns a complete `std::optional<SeasonState>` or `std::nullopt` if setup fails. In `game_core::alder_valley`, `locations` fixes the four region keys and names. `ferry_links` lists the two bidirectional legs through Crosswater.
+* **Behavior** — Reedbank, Crosswater and Ironfell start under separate governments. South Ford starts registered and vacant. Read occupancy from each world's records. Setup preserves the initial Spring 1 date, zero population and untouched random stream, with empty commands and history.
+* **Verification** — `cmake --build build --target test_alder_valley` builds the headless test. `ctest --test-dir build -R '^alder_valley$' --output-on-failure --no-tests=error` checks the map, ownership, replay, copy independence and a season transition.

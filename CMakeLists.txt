@@ -38,6 +38,7 @@ add_library(game_core STATIC
     src/game_core/world.cpp
     src/game_core/commands.cpp
     src/game_core/season.cpp
+    src/game_core/alder_valley.cpp
 )
 target_link_libraries(game_core PRIVATE game_core_strict_options)
 target_include_directories(game_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/game_core")
@@ -97,6 +98,12 @@ if(BUILD_TESTING)
     target_link_libraries(test_settlement_placement PRIVATE game_core)
     target_compile_options(test_settlement_placement PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME settlement_placement COMMAND test_settlement_placement)
+
+    # Build the canonical valley and exercise its records without a display.
+    add_executable(test_alder_valley tests/test_alder_valley.cpp)
+    target_link_libraries(test_alder_valley PRIVATE game_core)
+    target_compile_options(test_alder_valley PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME alder_valley COMMAND test_alder_valley)
 
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
