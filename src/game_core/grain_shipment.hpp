@@ -1,0 +1,28 @@
+#ifndef CIV_SIM_GAME_CORE_GRAIN_SHIPMENT_HPP
+#define CIV_SIM_GAME_CORE_GRAIN_SHIPMENT_HPP
+
+#include "winter_inputs.hpp"
+
+#include <cstdint>
+
+namespace game_core {
+
+/** @brief Reedbank's local allocation in whole sacks before any shipment. */
+struct LocalAllocation {
+  std::uint32_t local_use{0U};       ///< Grain eaten by residents.
+  std::uint32_t local_shortfall{0U}; ///< Local need left unmet.
+  std::uint32_t reserve_kept{0U};    ///< Grain set aside for winter.
+  std::uint32_t surplus{0U};         ///< Grain available for trade.
+};
+
+/**
+ * @brief Feed Reedbank first, then protect as much of its reserve as possible.
+ * @param inputs Validated winter quantities, including any explicit zeros.
+ * @return Local use, unmet need, reserve and surplus for any harvest size.
+ */
+[[nodiscard]] LocalAllocation
+allocate_local_grain(const WinterInputs &inputs) noexcept;
+
+} // namespace game_core
+
+#endif // CIV_SIM_GAME_CORE_GRAIN_SHIPMENT_HPP
