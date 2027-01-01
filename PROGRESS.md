@@ -148,3 +148,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — In `grain_shipment.hpp`, `game_core::allocate_local_grain(const WinterInputs &)` returns a `LocalAllocation` with `local_use`, `local_shortfall`, `reserve_kept` and `surplus` in whole sacks.
 * **Behavior** — Residents eat first. Reedbank fills its reserve from the remaining harvest and leaves any surplus available for trade. Neither import demand nor ferry capacity affects this step. All five input quantities stay unchanged.
 * **Verification** — `cmake --build build --target test_local_allocation` builds the headless test. `ctest --test-dir build -R '^local_allocation$' --output-on-failure --no-tests=error` checks the need and reserve thresholds, count limits, grain balance, replay and missing versus zero reserve targets.
+
+### Issue #28 — Grain export limit
+
+* **Date** — 2027-01-01
+* **Interface** — In `grain_shipment.hpp`, `game_core::plan_grain_export(const WinterInputs &)` returns an `ExportPlan`. Its `local` field owns Reedbank's full allocation before shipping. Its `shipment` field gives the proposed cargo in whole sacks.
+* **Behavior** — The smallest of Reedbank's surplus, Ironfell's demand and Crosswater's shared ferry capacity limits the shipment. Zero is valid for each limit. Planning leaves the requests and grain balances unchanged.
+* **Verification** — `cmake --build build --target test_export_limit` builds the headless test. `ctest --test-dir build -R '^export_limit$' --output-on-failure --no-tests=error` checks each limit, ties, the first surplus sack, replay, count extremes and invalid capacity drafts.

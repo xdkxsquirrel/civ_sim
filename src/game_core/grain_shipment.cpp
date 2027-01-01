@@ -19,4 +19,17 @@ LocalAllocation allocate_local_grain(const WinterInputs &inputs) noexcept {
                          remaining - kept};
 }
 
+/**
+ * @brief Limit exports to available grain, outstanding demand and ferry space.
+ * @param inputs Validated starting quantities in whole sacks.
+ * @return The unchanged local allocation and the cargo the route can carry.
+ */
+ExportPlan plan_grain_export(const WinterInputs &inputs) noexcept {
+  const auto local = allocate_local_grain(inputs);
+  // Both ferry legs carry the same sacks, so the route has one capacity.
+  const auto shipment =
+      std::min({local.surplus, inputs.import_demand, inputs.ferry_capacity});
+  return ExportPlan{local, shipment};
+}
+
 } // namespace game_core
