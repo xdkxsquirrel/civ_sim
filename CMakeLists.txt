@@ -34,7 +34,11 @@ endif()
 add_library(game_core_strict_options INTERFACE)
 target_compile_options(game_core_strict_options INTERFACE ${core_options})
 
-add_library(game_core STATIC src/game_core/world.cpp src/game_core/commands.cpp)
+add_library(game_core STATIC
+    src/game_core/world.cpp
+    src/game_core/commands.cpp
+    src/game_core/season.cpp
+)
 target_link_libraries(game_core PRIVATE game_core_strict_options)
 target_include_directories(game_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/game_core")
 target_compile_features(game_core PUBLIC cxx_std_17)
@@ -69,6 +73,12 @@ if(BUILD_TESTING)
     target_link_libraries(test_dated_commands PRIVATE game_core)
     target_compile_options(test_dated_commands PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME dated_commands COMMAND test_dated_commands)
+
+    # Exercise the complete seasonal transition without a display or frame clock.
+    add_executable(test_season_update tests/test_season_update.cpp)
+    target_link_libraries(test_season_update PRIVATE game_core)
+    target_compile_options(test_season_update PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME season_update COMMAND test_season_update)
 
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
