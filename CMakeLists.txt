@@ -52,6 +52,12 @@ if(BUILD_TESTING)
     target_compile_options(test_world_initial_state PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME world_initial_state COMMAND test_world_initial_state)
 
+    # Run the same source checks locally and in headless CI.
+    add_test(NAME game_core_quality
+        COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_game_core_quality.cmake"
+    )
+
     # Compile a consumer against the public API to catch leaked usage requirements.
     set(consumer_source "${CMAKE_CURRENT_BINARY_DIR}/core_consumer.cpp")
     file(GENERATE OUTPUT "${consumer_source}" CONTENT "#include \"world.hpp\"\n")
