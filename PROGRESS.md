@@ -141,3 +141,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — In `winter_inputs.hpp`, `game_core::usual_winter_inputs()` returns an editable `WinterInputDraft` for run A. `game_core::make_alder_winter(seed, draft)` returns a `WinterScenario` owning its fresh `SeasonState` and validated `WinterInputs`, or `std::nullopt` if validation or valley setup fails.
 * **Behavior** — Run A starts with a harvest of 120 sacks, local need of 80, a reserve target of 10, import demand of 30 and one capacity of 30 shared by both ferry legs. Each entry is required and accepts zero through `UINT32_MAX`. Setup preserves requests even when the harvest falls short. Grain allocation starts in M04.
 * **Verification** — `cmake --build build --target test_winter_inputs` builds the headless test. `ctest --test-dir build -R '^winter_inputs$' --output-on-failure --no-tests=error` checks runs A–C, field limits, poor harvests, independent drafts, retry and seeded valley state.
+
+### Issue #27 — Reedbank local grain allocation
+
+* **Date** — 2027-01-01
+* **Interface** — In `grain_shipment.hpp`, `game_core::allocate_local_grain(const WinterInputs &)` returns a `LocalAllocation` with `local_use`, `local_shortfall`, `reserve_kept` and `surplus` in whole sacks.
+* **Behavior** — Residents eat first. Reedbank fills its reserve from the remaining harvest and leaves any surplus available for trade. Neither import demand nor ferry capacity affects this step. All five input quantities stay unchanged.
+* **Verification** — `cmake --build build --target test_local_allocation` builds the headless test. `ctest --test-dir build -R '^local_allocation$' --output-on-failure --no-tests=error` checks the need and reserve thresholds, count limits, grain balance, replay and missing versus zero reserve targets.

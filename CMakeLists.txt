@@ -40,6 +40,7 @@ add_library(game_core STATIC
     src/game_core/season.cpp
     src/game_core/alder_valley.cpp
     src/game_core/winter_inputs.cpp
+    src/game_core/grain_shipment.cpp
 )
 target_link_libraries(game_core PRIVATE game_core_strict_options)
 target_include_directories(game_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/game_core")
@@ -111,6 +112,12 @@ if(BUILD_TESTING)
     target_link_libraries(test_winter_inputs PRIVATE game_core)
     target_compile_options(test_winter_inputs PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME winter_inputs COMMAND test_winter_inputs)
+
+    # Verify how Reedbank divides its harvest before any shipment.
+    add_executable(test_local_allocation tests/test_local_allocation.cpp)
+    target_link_libraries(test_local_allocation PRIVATE game_core)
+    target_compile_options(test_local_allocation PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME local_allocation COMMAND test_local_allocation)
 
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
