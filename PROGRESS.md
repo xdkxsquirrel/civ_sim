@@ -134,3 +134,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — `game_core::make_alder_valley(std::uint32_t seed)` returns a complete `std::optional<SeasonState>` or `std::nullopt` if setup fails. In `game_core::alder_valley`, `locations` fixes the four region keys and names. `ferry_links` lists the two bidirectional legs through Crosswater.
 * **Behavior** — Reedbank, Crosswater and Ironfell start under separate governments. South Ford starts registered and vacant. Read occupancy from each world's records. Setup preserves the initial Spring 1 date, zero population and untouched random stream, with empty commands and history.
 * **Verification** — `cmake --build build --target test_alder_valley` builds the headless test. `ctest --test-dir build -R '^alder_valley$' --output-on-failure --no-tests=error` checks the map, ownership, replay, copy independence and a season transition.
+
+### Issue #22 — Alder Valley winter inputs
+
+* **Date** — 2027-01-01
+* **Interface** — In `winter_inputs.hpp`, `game_core::usual_winter_inputs()` returns an editable `WinterInputDraft` for run A. `game_core::make_alder_winter(seed, draft)` returns a `WinterScenario` owning its fresh `SeasonState` and validated `WinterInputs`, or `std::nullopt` if validation or valley setup fails.
+* **Behavior** — Run A starts with a harvest of 120 sacks, local need of 80, a reserve target of 10, import demand of 30 and one capacity of 30 shared by both ferry legs. Each entry is required and accepts zero through `UINT32_MAX`. Setup preserves requests even when the harvest falls short. Grain allocation starts in M04.
+* **Verification** — `cmake --build build --target test_winter_inputs` builds the headless test. `ctest --test-dir build -R '^winter_inputs$' --output-on-failure --no-tests=error` checks runs A–C, field limits, poor harvests, independent drafts, retry and seeded valley state.
