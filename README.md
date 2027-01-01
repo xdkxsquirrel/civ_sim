@@ -441,6 +441,12 @@ ctest --test-dir build --output-on-failure --no-tests=error
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 ```
 
+### Modified MISRA game profile
+
+The core requires a GCC or Clang toolchain with GNU-style flags. Its private compile options disable exceptions and RTTI and treat warnings as errors. The `game_core_strict_options` test checks every core compile command and verifies that a separate consumer can include `world.hpp` without inheriting those flags.
+
+Run the clang-tidy command in [AGENTS.md](AGENTS.md) after configuring the build. The analyzer checks core sources and headers. Reviewers still need to verify that memory stays bounded, no heap allocation occurs after initialization, loops have explicit limits, and state changes are deterministic.
+
 ---
 
 ## Verification

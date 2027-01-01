@@ -57,3 +57,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Build** — CMake 3.24+ and Ninja build the static `game_core` target without SDL3. The public include directory is `src/game_core/`. CMake exports `compile_commands.json` for clang-tidy.
 * **Interface** — `world.hpp` exposes `game_core::Season`, `WorldDate`, `World` and `[[nodiscard]] World make_world() noexcept`. Each call returns an independent world with zero residents in spring of year one.
 * **Verification** — `ctest --test-dir build --output-on-failure --no-tests=error` runs `game_core_build` and `game_core_build_without_tests`. The latter configures a separate Ninja build with `BUILD_TESTING=OFF`.
+
+### Issue #2 — Strict compiler options for the simulation core
+
+* **Date** — 2026-12-31
+* **Build** — The private `game_core_strict_options` interface target enables the game warning policy and disables exceptions and RTTI for `game_core`. Configuration checks that the compiler supports the full flag list. Public interfaces are unchanged.
+* **Analysis** — Extended `.clang-tidy` with bugprone, CERT, C++ Core Guidelines, HICPP and selected modernization checks. The header filter covers both Windows and Unix paths.
+* **Verification** — `ctest --test-dir build -R '^game_core_strict_options$' --output-on-failure --no-tests=error` checks the exported core commands, a separate consumer and isolated invalid flag combinations.
