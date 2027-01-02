@@ -214,7 +214,10 @@ if(CIV_SIM_BUILD_DESKTOP)
         message(FATAL_ERROR "SDL3 did not provide the required SDL3::SDL3 target.")
     endif()
 
-    add_library(platform_sdl3 STATIC src/platform_sdl3/desktop.cpp)
+    add_library(platform_sdl3 STATIC
+        src/platform_sdl3/desktop.cpp
+        src/platform_sdl3/valley_view.cpp
+    )
     target_include_directories(platform_sdl3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/platform_sdl3")
     # The executable needs SDL's main header. Only the adapter needs the world.
     target_link_libraries(platform_sdl3 PRIVATE game_core PUBLIC SDL3::SDL3)
@@ -273,5 +276,14 @@ if(CIV_SIM_BUILD_DESKTOP)
             ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
             # Allow slow CI startup but fail a pump that blocks waiting for input.
             TIMEOUT 15)
+
+        # Exercise the map independently of a video driver or native window.
+        add_executable(test_valley_map tests/test_valley_map.cpp)
+        target_link_libraries(test_valley_map PRIVATE platform_sdl3 game_core)
+        target_compile_options(test_valley_map PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        if(WIN32 AND sdl_type STREQUAL "SHARED_LIBRARY")
+            add_dependencies(test_valley_map civ_sim)
+        endif()
+        add_test(NAME valley_map COMMAND test_valley_map)
     endif()
 endif()

@@ -51,10 +51,11 @@ private:
   [[nodiscard]] bool fail(const char *operation);
 
   /**
-   * @brief Present a cleared drawable or defer an empty one.
+   * @brief Present a complete valley map or defer an empty drawable.
+   * @param world Read-only valley snapshot.
    * @return False after reporting and cleaning up an SDL failure.
    */
-  [[nodiscard]] bool present();
+  [[nodiscard]] bool present(const game_core::World &world);
 
   SDL_Window *window_{nullptr};
   SDL_Renderer *renderer_{nullptr};

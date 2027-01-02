@@ -48,12 +48,18 @@ constexpr int narrow{240};
     Uint8 red{0U};
     Uint8 green{0U};
     Uint8 blue{0U};
-    // Check the far corner for Crosswater blue, including after a resize.
+    // Check the blue border and Reedbank's clay roof on the presented image.
+    // Narrowing to 240 centers the 135-pixel map between letterbox bars.
+    const int roof_x = expected_width == width ? 54 : 40;
+    const int roof_y = expected_width == width ? 55 : 64;
     const bool correct = frame != nullptr && frame->w == expected_width &&
                          frame->h == height &&
                          SDL_ReadSurfacePixel(frame, frame->w - 1, frame->h - 1,
                                               &red, &green, &blue, nullptr) &&
-                         red == 0x17 && green == 0x37 && blue == 0x55;
+                         red == 0x17 && green == 0x37 && blue == 0x55 &&
+                         SDL_ReadSurfacePixel(frame, roof_x, roof_y, &red,
+                                              &green, &blue, nullptr) &&
+                         red == 0xff && green == 0x84 && blue == 0x58;
     SDL_DestroySurface(frame);
     if (!SDL_RemovePath(files[0]) || !correct) {
       std::cerr << "Invalid or unremovable frame " << files[0] << '\n';
