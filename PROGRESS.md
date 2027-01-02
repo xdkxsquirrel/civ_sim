@@ -169,3 +169,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Target** — The headless `winter_shipments` test runs editable drafts through `make_alder_winter` and `settle_grain_shipment` on fresh valleys at both seed limits.
 * **Behavior** — README runs A, B and C deliver 30, 10 and 20 sacks, leaving Ironfell short by 0, 20 and 10. Raising the harvest from 90 to 91 sends the first sack. Reordered runs and a retry after a missing reserve check that inputs and starting state stay independent.
 * **Verification** — `cmake --build build --target test_winter_shipments` builds the test. `ctest --test-dir build -R '^winter_shipments$' --output-on-failure --no-tests=error` checks every request, ledger field, grain and demand balance, and the untouched valley state.
+
+### Issue #35 — Opt-in SDL3 desktop target
+
+* **Date** — 2027-01-01
+* **Build** — `cmake -S . -B build/desktop -G Ninja -DCIV_SIM_BUILD_DESKTOP=ON` enables `platform_sdl3` and `civ_sim`. The default build remains headless. The desktop build prefers installed SDL3 and falls back to release 3.4.22. See [ADR-0005](docs/adr/0005-desktop-build.md) for offline options.
+* **Interface** — `platform_sdl3::run_desktop(int argc, char **argv)` checks the linked SDL3 version and builds Alder Valley with the default seed. Both plain startup and `--check-runtime` currently exit without opening a window.
+* **Verification** — `cmake --build build/desktop -j` and `ctest --test-dir build/desktop -R '^desktop_target$' --output-on-failure --no-tests=error` check startup, target isolation, builds with and without tests, and the offline failure diagnostic.

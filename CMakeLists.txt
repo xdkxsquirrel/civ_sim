@@ -4,6 +4,7 @@ project(civ_sim LANGUAGES CXX)
 # Export the actual compiler invocations for clang-tidy and the build check.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(CTest)
+option(CIV_SIM_BUILD_DESKTOP "Build the SDL3 desktop game" OFF)
 
 # Probe the complete policy together so a compiler that ignores a warning flag
 # cannot silently produce a less strict core.
@@ -178,4 +179,83 @@ if(BUILD_TESTING)
             --build-target game_core
             --build-options -DBUILD_TESTING=OFF "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
     )
+endif()
+
+# Headless builds must work without SDL, a C compiler or network access.
+if(CIV_SIM_BUILD_DESKTOP)
+    find_package(SDL3 3...<4 CONFIG QUIET)
+    if(NOT SDL3_FOUND)
+        include(FetchContent)
+        # Report the missing dependency consistently across CMake versions.
+        if(FETCHCONTENT_FULLY_DISCONNECTED AND NOT FETCHCONTENT_SOURCE_DIR_SDL3
+           AND NOT EXISTS "${FETCHCONTENT_BASE_DIR}/sdl3-src/CMakeLists.txt")
+            message(FATAL_ERROR
+                "SDL3 unavailable offline. Set SDL3_DIR or FETCHCONTENT_SOURCE_DIR_SDL3.")
+        endif()
+
+        # Match fant_game's SDL release and keep its C sources out of the
+        # project's compilation database and core static analysis.
+        set(SDL_TESTS OFF)
+        set(SDL_TEST_LIBRARY OFF)
+        set(SDL_EXAMPLES OFF)
+        set(SDL_SHARED OFF)
+        set(SDL_STATIC ON)
+        FetchContent_Declare(SDL3
+            GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+            GIT_TAG release-3.4.22
+            GIT_SHALLOW TRUE
+            UPDATE_DISCONNECTED TRUE
+        )
+        set(CMAKE_EXPORT_COMPILE_COMMANDS OFF)
+        FetchContent_MakeAvailable(SDL3)
+        set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+    endif()
+    if(NOT TARGET SDL3::SDL3)
+        message(FATAL_ERROR "SDL3 did not provide the required SDL3::SDL3 target.")
+    endif()
+
+    add_library(platform_sdl3 STATIC src/platform_sdl3/desktop.cpp)
+    target_include_directories(platform_sdl3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/platform_sdl3")
+    # The executable needs SDL's main header. Only the adapter needs the world.
+    target_link_libraries(platform_sdl3 PRIVATE game_core PUBLIC SDL3::SDL3)
+    add_executable(civ_sim src/platform_sdl3/main.cpp)
+    target_link_libraries(civ_sim PRIVATE platform_sdl3)
+    foreach(target IN ITEMS platform_sdl3 civ_sim)
+        set_target_properties(${target} PROPERTIES
+            CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endforeach()
+
+    # Installed shared packages can put SDL3.dll outside the process search path.
+    get_target_property(sdl_type SDL3::SDL3 TYPE)
+    if(WIN32 AND sdl_type STREQUAL "SHARED_LIBRARY")
+        add_custom_command(TARGET civ_sim POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:civ_sim>"
+            VERBATIM)
+    endif()
+
+    if(BUILD_TESTING)
+        # Reuse the installed or freshly built package for an offline second build.
+        set(sdl_package "${SDL3_DIR}")
+        if(NOT SDL3_FOUND)
+            set(sdl_package "${sdl3_BINARY_DIR}")
+        endif()
+        add_test(NAME desktop_target
+            COMMAND "${CMAKE_COMMAND}"
+                "-DAPP=$<TARGET_FILE:civ_sim>"
+                "-DAPP_LINKS=$<TARGET_PROPERTY:civ_sim,LINK_LIBRARIES>"
+                "-DPLATFORM_LINKS=$<TARGET_PROPERTY:platform_sdl3,LINK_LIBRARIES>"
+                "-DCORE_LINKS=$<TARGET_PROPERTY:game_core,LINK_LIBRARIES>"
+                "-DCORE_INTERFACE=$<TARGET_PROPERTY:game_core,INTERFACE_LINK_LIBRARIES>"
+                "-DPOLICY_LINKS=$<TARGET_PROPERTY:game_core_strict_options,INTERFACE_LINK_LIBRARIES>"
+                "-DCORE_INCLUDES=$<TARGET_PROPERTY:game_core,INCLUDE_DIRECTORIES>"
+                "-DCONSUMER_INCLUDES=$<TARGET_PROPERTY:game_core_consumer,INCLUDE_DIRECTORIES>"
+                "-DCORE_DEFINES=$<TARGET_PROPERTY:game_core,COMPILE_DEFINITIONS>"
+                "-DCONSUMER_DEFINES=$<TARGET_PROPERTY:game_core_consumer,COMPILE_DEFINITIONS>"
+                "-DSDL_PACKAGE=${sdl_package}"
+                "-DGENERATOR=${CMAKE_GENERATOR}"
+                "-DCXX=${CMAKE_CXX_COMPILER}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_desktop_target.cmake")
+    endif()
 endif()
