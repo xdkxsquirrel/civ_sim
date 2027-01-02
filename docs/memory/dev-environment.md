@@ -2,7 +2,7 @@
 name: dev-environment
 description: "Windows, CMake, headless SDL3 checks and isolated simulation data"
 type: environment
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 ## Development and testing
@@ -11,6 +11,15 @@ updated: 2026-12-31
 - In Windows PowerShell 5.1, run commands separately and check `$LASTEXITCODE` after each native command. Expand C++ file lists with `Get-ChildItem` before passing them to Clang tools.
 - Run simulation tests without SDL3. For SDL3 event and window tests that support a dummy driver, set `SDL_VIDEODRIVER=dummy` on the individual CTest test. Check real rendering separately.
 - Use temporary directories for test worlds, saves and replays. Keep test identities fictional and use dedicated ports if a test ever requires a local server.
+
+## Checking SDL3 window presentation
+
+* `window_lifecycle` in `CMakeLists.txt` sets `SDL_VIDEO_DRIVER=dummy`, `SDL_RENDER_DRIVER=software` and `SDL_VIDEO_DUMMY_SAVE_FRAMES=1` for this test only. The dummy driver writes a BMP to the working directory for each presented frame.
+* `tests/test_window_lifecycle.cpp` checks each new image's dimensions and pixels in the isolated `window-lifecycle` build subdirectory. It refuses pre-existing frames and consumes each checked image before the next event.
+
+**Why** — A successful pump can legitimately leave the display untouched. The dummy backend supports real resizes but lacks a window manager for minimizing and restoring. Push those two window events through SDL and verify the resulting presentation count.
+
+**How to apply** — Run `ctest --test-dir build/desktop -R '^window_lifecycle$' --output-on-failure --no-tests=error`. For future window tests, give each test its own working directory and keep the capture hints local. Related to [[INDEX]].
 
 ## clang-tidy check selection
 

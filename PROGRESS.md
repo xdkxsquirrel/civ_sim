@@ -176,3 +176,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Build** — `cmake -S . -B build/desktop -G Ninja -DCIV_SIM_BUILD_DESKTOP=ON` enables `platform_sdl3` and `civ_sim`. The default build remains headless. The desktop build prefers installed SDL3 and falls back to release 3.4.22. See [ADR-0005](docs/adr/0005-desktop-build.md) for offline options.
 * **Interface** — `platform_sdl3::run_desktop(int argc, char **argv)` checks the linked SDL3 version and builds Alder Valley with the default seed. Both plain startup and `--check-runtime` currently exit without opening a window.
 * **Verification** — `cmake --build build/desktop -j` and `ctest --test-dir build/desktop -R '^desktop_target$' --output-on-failure --no-tests=error` check startup, target isolation, builds with and without tests, and the offline failure diagnostic.
+
+### Issue #36 — SDL3 window lifecycle
+
+* **Date** — 2027-01-01
+* **Interface** — In `desktop.hpp`, `platform_sdl3::DesktopWindow` owns video, one resizable window and its renderer. Call `open(width, height)`, `pump(const game_core::World &)` and `close()` on the main thread. A pump returns `WindowStep::Running`, `Closed` or `Failed`.
+* **Behavior** — `civ_sim` opens a 960 × 540 window, clears the drawable on demand and waits for events between updates. Resize, restore and exposure request a redraw. Minimized windows defer drawing. `civ_sim --check-runtime` stays display-free.
+* **Verification** — `cmake --build build/desktop --target test_window_lifecycle` and `ctest --test-dir build/desktop -R '^window_lifecycle$' --output-on-failure --no-tests=error` verify presented frames, event handling, cleanup and retries after startup failures.

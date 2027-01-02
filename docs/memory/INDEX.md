@@ -3,7 +3,7 @@
 Curated, repo-tracked index of durable project knowledge shared by all AI agents and human contributors. Keep this file lightweight (one concise bullet per note) so agents can scan it at session start without bloating context.
 
 * [Binding Domain Rules](domain-rules.md) — non-negotiable business invariants, fail-closed gates, and canonical terminology
-* [Dev & Test Environment](dev-environment.md) — PowerShell file handling, CMake probe caching, clang-tidy checks and database validation, headless SDL3 tests
+* [Dev & Test Environment](dev-environment.md) — PowerShell file handling, CMake probe caching, clang-tidy checks and database validation, SDL3 dummy driver frame capture
 
 <!-- Add new atomic notes here using docs/memory/_TEMPLATE.md, e.g.:
 * [Calibration & Failed Approaches](calibration-log.md) — offline corpus replay baselines and rejected heuristic ideas
