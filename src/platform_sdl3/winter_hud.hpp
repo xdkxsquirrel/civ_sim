@@ -18,7 +18,8 @@ enum class WinterHudClickResult {
   Outside,
   Consumed,
   ConsumedChanged,
-  SeasonFailed
+  SeasonFailed,
+  ResetFailed
 };
 
 /** @brief Immutable top-bar control rectangles in 960-by-540 logical space. */
@@ -32,17 +33,18 @@ struct WinterHudLayout {
   SDL_FRect reserve_value{};
   SDL_FRect reserve_plus{};
   SDL_FRect run_button{};
+  SDL_FRect try_again_button{};
 };
 
 // Keep the paused winter controls in the upper sky strip (y in [21, 84),
 // shadow to 87), clear of Ironfell's top selection bracket (y = 111) and all
-// other markers and nameplates. Right space [812, 928) stays open for 06.4.
+// other markers and nameplates.
 inline constexpr WinterHudLayout winter_hud_layout{
     {24.0F, 21.0F, 912.0F, 63.0F},  {36.0F, 33.0F, 96.0F, 39.0F},
     {150.0F, 44.0F, 48.0F, 30.0F},  {204.0F, 44.0F, 138.0F, 30.0F},
     {348.0F, 44.0F, 48.0F, 30.0F},  {420.0F, 44.0F, 48.0F, 30.0F},
     {474.0F, 44.0F, 138.0F, 30.0F}, {618.0F, 44.0F, 48.0F, 30.0F},
-    {678.0F, 44.0F, 128.0F, 30.0F}};
+    {678.0F, 44.0F, 128.0F, 30.0F}, {812.0F, 44.0F, 116.0F, 30.0F}};
 
 /**
  * @brief Render crisp edge-snapped 5-by-7 bitmap text in logical HUD space.
@@ -56,8 +58,8 @@ inline constexpr WinterHudLayout winter_hud_layout{
                                  std::string_view text, SDL_Color color);
 
 /**
- * @brief Draw the winter controls bar showing phase, inputs, Run Winter and
- *        optional inline input error feedback.
+ * @brief Draw the winter controls bar showing phase, inputs, Run Winter, Try
+ *        Again and optional inline input error feedback.
  * @param renderer Map renderer in the valley's logical coordinate space.
  * @param session Read-only winter session providing phase and draft values.
  * @param focused Control box currently focused for keyboard digit editing.
@@ -73,11 +75,12 @@ inline constexpr WinterHudLayout winter_hud_layout{
  * @brief Apply one primary mouse press in logical space to the winter HUD.
  * @param logical_x Converted horizontal coordinate in [0, 960).
  * @param logical_y Converted vertical coordinate in [0, 540).
- * @param session Winter session edited by steppers or run via Run Winter.
+ * @param session Winter session edited by steppers, run or reset via buttons.
  * @param focused Updated when focusing or clearing a value box.
- * @param input_error Set on invalid submit and cleared on edit or valid run.
+ * @param input_error Set on invalid submit and cleared on edit, run or reset.
  * @return Outside if outside the HUD bar, Consumed or ConsumedChanged when
- *         handled inside the bar, or SeasonFailed if season advancement fails.
+ *         handled inside the bar, SeasonFailed if season advancement fails, or
+ *         ResetFailed if pre-harvest valley reset fails.
  */
 [[nodiscard]] WinterHudClickResult handle_winter_hud_click(
     float logical_x, float logical_y, game_core::WinterSession &session,

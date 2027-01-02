@@ -157,6 +157,12 @@ if(BUILD_TESTING)
     target_compile_options(test_winter_results_summary PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME winter_results_summary COMMAND test_winter_results_summary)
 
+    # Verify atomic pre-harvest winter reset without carryover headlessly.
+    add_executable(test_winter_reset tests/test_winter_reset.cpp)
+    target_link_libraries(test_winter_reset PRIVATE game_core)
+    target_compile_options(test_winter_reset PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME winter_reset COMMAND test_winter_reset)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
@@ -374,6 +380,21 @@ if(CIV_SIM_BUILD_DESKTOP)
         add_test(NAME results_panel COMMAND test_results_panel)
         set_tests_properties(results_panel PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/results-panel"
+            ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
+            # Allow slow CI startup while failing any blocked event pump.
+            TIMEOUT 15)
+
+        # Exercise Try Again pre-harvest reset and results-panel teardown.
+        add_executable(test_winter_try_again tests/test_winter_try_again.cpp)
+        target_link_libraries(test_winter_try_again PRIVATE platform_sdl3 game_core)
+        target_compile_options(test_winter_try_again PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        if(WIN32 AND sdl_type STREQUAL "SHARED_LIBRARY")
+            add_dependencies(test_winter_try_again civ_sim)
+        endif()
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/winter-try-again")
+        add_test(NAME winter_try_again COMMAND test_winter_try_again)
+        set_tests_properties(winter_try_again PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/winter-try-again"
             ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
             # Allow slow CI startup while failing any blocked event pump.
             TIMEOUT 15)

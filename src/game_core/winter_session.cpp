@@ -150,4 +150,35 @@ summarize_town_winter(const WinterSession &session,
   return std::nullopt;
 }
 
+/**
+ * @brief Reset a winter session to the opening Spring Year 1 pre-harvest state.
+ * @param session Winter session replaced atomically only after valley rebuild.
+ * @param mode KeepDraft preserves edited draft fields; RestoreUsual resets
+ *             them to run A defaults.
+ * @return True on reset, false with session untouched on valley setup failure.
+ */
+bool reset_winter_session(WinterSession &session,
+                          const ResetInputs mode) noexcept {
+  // Rebuild the opening valley before modifying any field so failure is clean.
+  const auto valley = make_alder_valley(session.opening_seed);
+  if (!valley) {
+    return false;
+  }
+  WinterInputDraft next_draft = session.draft;
+  // Exhaustive switch without default so new ResetInputs modes fail to compile.
+  switch (mode) {
+  case ResetInputs::KeepDraft:
+    break;
+  case ResetInputs::RestoreUsual:
+    next_draft = usual_winter_inputs();
+    break;
+  }
+  session.state = *valley;
+  session.draft = next_draft;
+  session.phase = WinterPhase::Paused;
+  session.committed_inputs.reset();
+  session.ledger.reset();
+  return true;
+}
+
 } // namespace game_core
