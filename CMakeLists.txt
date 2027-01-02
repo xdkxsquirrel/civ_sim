@@ -42,6 +42,7 @@ add_library(game_core STATIC
     src/game_core/alder_valley.cpp
     src/game_core/winter_inputs.cpp
     src/game_core/grain_shipment.cpp
+    src/game_core/winter_session.cpp
 )
 target_link_libraries(game_core PRIVATE game_core_strict_options)
 target_include_directories(game_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/game_core")
@@ -138,6 +139,12 @@ if(BUILD_TESTING)
     target_compile_options(test_winter_shipments PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME winter_shipments COMMAND test_winter_shipments)
 
+    # Verify paused winter input editing and phase locking without SDL3.
+    add_executable(test_winter_session_controls tests/test_winter_session_controls.cpp)
+    target_link_libraries(test_winter_session_controls PRIVATE game_core)
+    target_compile_options(test_winter_session_controls PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME winter_session_controls COMMAND test_winter_session_controls)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
@@ -218,6 +225,7 @@ if(CIV_SIM_BUILD_DESKTOP)
         src/platform_sdl3/desktop.cpp
         src/platform_sdl3/valley_labels.cpp
         src/platform_sdl3/valley_view.cpp
+        src/platform_sdl3/winter_hud.cpp
     )
     target_include_directories(platform_sdl3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/platform_sdl3")
     # Public platform headers expose game_core types and SDL renderer handles.
@@ -308,6 +316,21 @@ if(CIV_SIM_BUILD_DESKTOP)
         add_test(NAME location_picker COMMAND test_location_picker)
         set_tests_properties(location_picker PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/location-picker"
+            ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
+            # Allow slow CI startup while failing any blocked event pump.
+            TIMEOUT 15)
+
+        # Exercise paused harvest and reserve controls through real SDL events.
+        add_executable(test_winter_controls tests/test_winter_controls.cpp)
+        target_link_libraries(test_winter_controls PRIVATE platform_sdl3 game_core)
+        target_compile_options(test_winter_controls PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        if(WIN32 AND sdl_type STREQUAL "SHARED_LIBRARY")
+            add_dependencies(test_winter_controls civ_sim)
+        endif()
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/winter-controls")
+        add_test(NAME winter_controls COMMAND test_winter_controls)
+        set_tests_properties(winter_controls PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/winter-controls"
             ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
             # Allow slow CI startup while failing any blocked event pump.
             TIMEOUT 15)
