@@ -145,6 +145,12 @@ if(BUILD_TESTING)
     target_compile_options(test_winter_session_controls PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME winter_session_controls COMMAND test_winter_session_controls)
 
+    # Verify one-winter submission, grain settlement and season rollover headlessly.
+    add_executable(test_run_one_winter tests/test_run_one_winter.cpp)
+    target_link_libraries(test_run_one_winter PRIVATE game_core)
+    target_compile_options(test_run_one_winter PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME run_one_winter COMMAND test_run_one_winter)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
@@ -331,6 +337,21 @@ if(CIV_SIM_BUILD_DESKTOP)
         add_test(NAME winter_controls COMMAND test_winter_controls)
         set_tests_properties(winter_controls PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/winter-controls"
+            ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
+            # Allow slow CI startup while failing any blocked event pump.
+            TIMEOUT 15)
+
+        # Exercise submitting edits and running one winter via the Run Winter button.
+        add_executable(test_winter_run_button tests/test_winter_run_button.cpp)
+        target_link_libraries(test_winter_run_button PRIVATE platform_sdl3 game_core)
+        target_compile_options(test_winter_run_button PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        if(WIN32 AND sdl_type STREQUAL "SHARED_LIBRARY")
+            add_dependencies(test_winter_run_button civ_sim)
+        endif()
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/winter-run-button")
+        add_test(NAME winter_run_button COMMAND test_winter_run_button)
+        set_tests_properties(winter_run_button PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/winter-run-button"
             ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
             # Allow slow CI startup while failing any blocked event pump.
             TIMEOUT 15)

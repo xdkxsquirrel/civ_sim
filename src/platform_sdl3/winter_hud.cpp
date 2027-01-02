@@ -96,6 +96,7 @@ constexpr HudGlyph hud_atlas[]{{' ', {}},
                                {'u', {0, 0, 17, 17, 17, 19, 13}},
                                {'v', {0, 0, 17, 17, 17, 10, 4}},
                                {'w', {0, 0, 17, 17, 21, 21, 10}},
+                               {'x', {0, 0, 17, 10, 4, 10, 17}},
                                {'y', {0, 0, 17, 17, 15, 1, 14}}};
 
 /**
@@ -138,7 +139,7 @@ constexpr HudGlyph hud_atlas[]{{' ', {}},
       winter_hud_layout.status_badge,  winter_hud_layout.harvest_minus,
       winter_hud_layout.harvest_value, winter_hud_layout.harvest_plus,
       winter_hud_layout.reserve_minus, winter_hud_layout.reserve_value,
-      winter_hud_layout.reserve_plus};
+      winter_hud_layout.reserve_plus,  winter_hud_layout.run_button};
   for (std::size_t i = 0; i < controls.size(); ++i) {
     const auto &c = controls[i];
     if (c.w <= 0.0F || c.h <= 0.0F || c.x < bar.x || c.y < bar.y ||
@@ -320,6 +321,82 @@ format_sacks(const std::optional<std::int64_t> value,
 }
 
 /**
+ * @brief Paint the Run Winter action button and optional inline input error.
+ * @param renderer Logical map renderer.
+ * @param paused Whether the session can currently submit and run.
+ * @param input_error True when a prior submit failed validation while paused.
+ * @return False on any SDL drawing error.
+ */
+[[nodiscard]] bool draw_run_controls(SDL_Renderer &renderer, const bool paused,
+                                     const bool input_error) {
+  // Use pine green for the primary action while avoiding map highlight gold.
+  const SDL_Color border = paused ? SDL_Color{0x86, 0xc8, 0x9e, 255}
+                                  : SDL_Color{0x5f, 0x7c, 0x91, 255};
+  const SDL_Color fill = paused ? SDL_Color{0x17, 0x3c, 0x2c, 255}
+                                : SDL_Color{0x1e, 0x35, 0x47, 255};
+  const SDL_Color ink = paused ? ink_ivory : ink_muted;
+  const auto &btn = winter_hud_layout.run_button;
+  if (!draw_box(renderer, btn, border, fill) ||
+      !draw_centered_text(renderer, btn, "Run Winter", ink)) {
+    return false;
+  }
+  // Place inline error directly above Run Winter on the field-title baseline.
+  if (paused && input_error) {
+    return draw_hud_text(renderer, {btn.x, winter_hud_layout.bar.y + 4.0F},
+                         "Fix missing input", ink_missing);
+  }
+  return true;
+}
+
+/**
+ * @brief Submit the current winter session on a primary Run Winter click.
+ * @param session Active winter session passed to game_core::run_one_winter.
+ * @param focused Active control box, cleared on submit or completion.
+ * @param input_error Set on invalid submit and cleared on valid completion.
+ * @return Consumed, ConsumedChanged or SeasonFailed.
+ */
+[[nodiscard]] WinterHudClickResult
+handle_run_button_click(game_core::WinterSession &session,
+                        WinterControlField &focused,
+                        bool &input_error) noexcept {
+  switch (game_core::run_one_winter(session)) {
+  case game_core::WinterRunStatus::Completed:
+    focused = WinterControlField::None;
+    input_error = false;
+    return WinterHudClickResult::ConsumedChanged;
+  case game_core::WinterRunStatus::InvalidInputs: {
+    bool changed{false};
+    if (focused != WinterControlField::None) {
+      focused = WinterControlField::None;
+      changed = true;
+    }
+    if (!input_error) {
+      input_error = true;
+      changed = true;
+    }
+    return changed ? WinterHudClickResult::ConsumedChanged
+                   : WinterHudClickResult::Consumed;
+  }
+  case game_core::WinterRunStatus::AlreadyCompleted: {
+    bool changed{false};
+    if (focused != WinterControlField::None) {
+      focused = WinterControlField::None;
+      changed = true;
+    }
+    if (input_error) {
+      input_error = false;
+      changed = true;
+    }
+    return changed ? WinterHudClickResult::ConsumedChanged
+                   : WinterHudClickResult::Consumed;
+  }
+  case game_core::WinterRunStatus::SeasonFailed:
+    return WinterHudClickResult::SeasonFailed;
+  }
+  return WinterHudClickResult::SeasonFailed;
+}
+
+/**
  * @brief Step one paused draft field by a signed sack delta without inventing
  *        a default when the field is currently missing.
  * @param session Active winter session.
@@ -429,7 +506,8 @@ bool draw_hud_text(SDL_Renderer &renderer, const SDL_FPoint origin,
 
 bool draw_winter_controls(SDL_Renderer &renderer,
                           const game_core::WinterSession &session,
-                          const WinterControlField focused) {
+                          const WinterControlField focused,
+                          const bool input_error) {
   const auto &bar = winter_hud_layout.bar;
   const SDL_FRect shadow{bar.x + 3.0F, bar.y + bar.h, bar.w - 6.0F, 3.0F};
   const bool paused = session.phase == game_core::WinterPhase::Paused;
@@ -457,28 +535,46 @@ bool draw_winter_controls(SDL_Renderer &renderer,
                           winter_hud_layout.reserve_value,
                           winter_hud_layout.reserve_plus,
                           session.draft.reserve_target, paused,
-                          paused && focused == WinterControlField::Reserve);
+                          paused && focused == WinterControlField::Reserve) &&
+         draw_run_controls(renderer, paused, input_error);
 }
 
-bool handle_winter_hud_click(const float logical_x, const float logical_y,
-                             game_core::WinterSession &session,
-                             WinterControlField &focused,
-                             bool &changed) noexcept {
-  changed = false;
+WinterHudClickResult handle_winter_hud_click(const float logical_x,
+                                             const float logical_y,
+                                             game_core::WinterSession &session,
+                                             WinterControlField &focused,
+                                             bool &input_error) noexcept {
   if (!contains(winter_hud_layout.bar, logical_x, logical_y)) {
-    return false;
+    return WinterHudClickResult::Outside;
   }
+  if (contains(winter_hud_layout.run_button, logical_x, logical_y)) {
+    return handle_run_button_click(session, focused, input_error);
+  }
+  bool changed{false};
   // Ignore all HUD edits once the winter has already completed.
   if (session.phase != game_core::WinterPhase::Paused) {
     if (focused != WinterControlField::None) {
       focused = WinterControlField::None;
       changed = true;
     }
-    return true;
+    if (input_error) {
+      input_error = false;
+      changed = true;
+    }
+    return changed ? WinterHudClickResult::ConsumedChanged
+                   : WinterHudClickResult::Consumed;
   }
   const auto set_focus = [&](const WinterControlField next) {
     if (focused != next) {
       focused = next;
+      changed = true;
+    }
+  };
+  const auto apply_step = [&](const WinterControlField field,
+                              const std::int64_t delta) {
+    set_focus(WinterControlField::None);
+    if (step_field(session, field, delta)) {
+      input_error = false;
       changed = true;
     }
   };
@@ -487,36 +583,35 @@ bool handle_winter_hud_click(const float logical_x, const float logical_y,
   } else if (contains(winter_hud_layout.reserve_value, logical_x, logical_y)) {
     set_focus(WinterControlField::Reserve);
   } else if (contains(winter_hud_layout.harvest_minus, logical_x, logical_y)) {
-    set_focus(WinterControlField::None);
-    changed = step_field(session, WinterControlField::Harvest, -step_sacks) ||
-              changed;
+    apply_step(WinterControlField::Harvest, -step_sacks);
   } else if (contains(winter_hud_layout.harvest_plus, logical_x, logical_y)) {
-    set_focus(WinterControlField::None);
-    changed =
-        step_field(session, WinterControlField::Harvest, step_sacks) || changed;
+    apply_step(WinterControlField::Harvest, step_sacks);
   } else if (contains(winter_hud_layout.reserve_minus, logical_x, logical_y)) {
-    set_focus(WinterControlField::None);
-    changed = step_field(session, WinterControlField::Reserve, -step_sacks) ||
-              changed;
+    apply_step(WinterControlField::Reserve, -step_sacks);
   } else if (contains(winter_hud_layout.reserve_plus, logical_x, logical_y)) {
-    set_focus(WinterControlField::None);
-    changed =
-        step_field(session, WinterControlField::Reserve, step_sacks) || changed;
+    apply_step(WinterControlField::Reserve, step_sacks);
   } else {
     set_focus(WinterControlField::None);
   }
-  return true;
+  return changed ? WinterHudClickResult::ConsumedChanged
+                 : WinterHudClickResult::Consumed;
 }
 
 bool handle_winter_hud_key(const SDL_Keycode key,
                            game_core::WinterSession &session,
-                           WinterControlField &focused) noexcept {
+                           WinterControlField &focused,
+                           bool &input_error) noexcept {
   if (session.phase != game_core::WinterPhase::Paused) {
+    bool changed{false};
     if (focused != WinterControlField::None) {
       focused = WinterControlField::None;
-      return true;
+      changed = true;
     }
-    return false;
+    if (input_error) {
+      input_error = false;
+      changed = true;
+    }
+    return changed;
   }
   if (focused == WinterControlField::None) {
     return false;
@@ -533,7 +628,12 @@ bool handle_winter_hud_key(const SDL_Keycode key,
         focused == WinterControlField::Harvest
             ? game_core::set_winter_harvest(session, next)
             : game_core::set_winter_reserve_target(session, next);
-    return status == game_core::WinterEditStatus::Applied;
+    if (status == game_core::WinterEditStatus::Applied) {
+      // Editing a field clears any stale submit validation error.
+      input_error = false;
+      return true;
+    }
+    return false;
   };
   if (key == SDLK_BACKSPACE) {
     if (!current) {
