@@ -1,4 +1,5 @@
 #include "desktop.hpp"
+#include "valley_view.hpp"
 
 #include "alder_valley.hpp"
 
@@ -19,7 +20,7 @@ namespace {
 [[nodiscard]] int run_window(const game_core::World &world) {
   DesktopWindow window{};
   // Start with the planned 16:9 valley canvas at one window unit per point.
-  if (!window.open(960, 540)) {
+  if (!window.open(valley_width, valley_height)) {
     return EXIT_FAILURE;
   }
   // Draw immediately, then leave the wake-up event queued for the next pump.
@@ -116,10 +117,11 @@ bool DesktopWindow::open(const int width, const int height) {
 }
 
 /**
- * @brief Refresh the drawable in pixels, independent of window coordinates.
+ * @brief Publish a complete map at the current drawable size.
+ * @param world Starting snapshot shared by the entire drawing pass.
  * @return True after a frame or deferral, false on an SDL error.
  */
-bool DesktopWindow::present() {
+bool DesktopWindow::present(const game_core::World &world) {
   int width{0};
   int height{0};
   if (!SDL_GetRenderOutputSize(renderer_, &width, &height)) {
@@ -129,12 +131,15 @@ bool DesktopWindow::present() {
   if (width <= 0 || height <= 0) {
     return true;
   }
-  // Use the dark blue of Crosswater in the README map as the empty backdrop.
+  // Fill the letterbox margins with the same blue as the map border.
   if (!SDL_SetRenderDrawColor(renderer_, 0x17, 0x37, 0x55, SDL_ALPHA_OPAQUE)) {
     return fail("SDL_SetRenderDrawColor");
   }
   if (!SDL_RenderClear(renderer_)) {
     return fail("SDL_RenderClear");
+  }
+  if (!draw_valley(*renderer_, world)) {
+    return fail("draw_valley");
   }
   if (!SDL_RenderPresent(renderer_)) {
     return fail("SDL_RenderPresent");
@@ -145,10 +150,10 @@ bool DesktopWindow::present() {
 
 /**
  * @brief Coalesce exposure and resize events into a single redraw.
- * @param world Read-only snapshot reserved for the valley drawing pass.
+ * @param world Read-only snapshot for the valley drawing pass.
  * @return Running while open, Closed on quit, or Failed on misuse or SDL error.
  */
-WindowStep DesktopWindow::pump(const game_core::World & /*world*/) {
+WindowStep DesktopWindow::pump(const game_core::World &world) {
   if (renderer_ == nullptr || !SDL_IsMainThread()) {
     std::cerr << "Window pump requires an open window on the main thread\n";
     return WindowStep::Failed;
@@ -182,7 +187,7 @@ WindowStep DesktopWindow::pump(const game_core::World & /*world*/) {
       redraw_ = true;
     }
   }
-  if (redraw_ && !minimized_ && !present()) {
+  if (redraw_ && !minimized_ && !present(world)) {
     return WindowStep::Failed;
   }
   return WindowStep::Running;

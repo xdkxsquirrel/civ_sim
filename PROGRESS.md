@@ -183,3 +183,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — In `desktop.hpp`, `platform_sdl3::DesktopWindow` owns video, one resizable window and its renderer. Call `open(width, height)`, `pump(const game_core::World &)` and `close()` on the main thread. A pump returns `WindowStep::Running`, `Closed` or `Failed`.
 * **Behavior** — `civ_sim` opens a 960 × 540 window, clears the drawable on demand and waits for events between updates. Resize, restore and exposure request a redraw. Minimized windows defer drawing. `civ_sim --check-runtime` stays display-free.
 * **Verification** — `cmake --build build/desktop --target test_window_lifecycle` and `ctest --test-dir build/desktop -R '^window_lifecycle$' --output-on-failure --no-tests=error` verify presented frames, event handling, cleanup and retries after startup failures.
+
+### Issue #37 — Alder Valley map
+
+* **Date** — 2027-01-01
+* **Interface** — `src/platform_sdl3/valley_view.hpp` exposes `platform_sdl3::draw_valley(SDL_Renderer &, const game_core::World &)` and the immutable `valley_layout`. Each `SiteMarker` pairs a region ID with its bounds on the 960 × 540 logical canvas. SDL keeps that coordinate space active for overlays and picking.
+* **Behavior** — The window draws the river, both ferry legs, three town emblems and the vacant South Ford. Occupancy comes from the supplied world. Missing regions fail before presentation. Letterboxing preserves the layout across resizes.
+* **Verification** — `cmake --build build/desktop --target test_valley_map test_window_lifecycle` and `ctest --test-dir build/desktop -R '^(valley_map|window_lifecycle)$' --output-on-failure --no-tests=error` check rendered pixels, independent copies, replay and the actual window frames.
