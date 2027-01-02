@@ -151,6 +151,12 @@ if(BUILD_TESTING)
     target_compile_options(test_run_one_winter PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME run_one_winter COMMAND test_run_one_winter)
 
+    # Verify per-town winter summaries and fail-closed checks without SDL3.
+    add_executable(test_winter_results_summary tests/test_winter_results_summary.cpp)
+    target_link_libraries(test_winter_results_summary PRIVATE game_core)
+    target_compile_options(test_winter_results_summary PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME winter_results_summary COMMAND test_winter_results_summary)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
@@ -232,6 +238,7 @@ if(CIV_SIM_BUILD_DESKTOP)
         src/platform_sdl3/valley_labels.cpp
         src/platform_sdl3/valley_view.cpp
         src/platform_sdl3/winter_hud.cpp
+        src/platform_sdl3/winter_results.cpp
     )
     target_include_directories(platform_sdl3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/platform_sdl3")
     # Public platform headers expose game_core types and SDL renderer handles.
@@ -352,6 +359,21 @@ if(CIV_SIM_BUILD_DESKTOP)
         add_test(NAME winter_run_button COMMAND test_winter_run_button)
         set_tests_properties(winter_run_button PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/winter-run-button"
+            ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
+            # Allow slow CI startup while failing any blocked event pump.
+            TIMEOUT 15)
+
+        # Verify rendered per-town winter results panels beside each selected site.
+        add_executable(test_results_panel tests/test_results_panel.cpp)
+        target_link_libraries(test_results_panel PRIVATE platform_sdl3 game_core)
+        target_compile_options(test_results_panel PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        if(WIN32 AND sdl_type STREQUAL "SHARED_LIBRARY")
+            add_dependencies(test_results_panel civ_sim)
+        endif()
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/results-panel")
+        add_test(NAME results_panel COMMAND test_results_panel)
+        set_tests_properties(results_panel PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/results-panel"
             ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
             # Allow slow CI startup while failing any blocked event pump.
             TIMEOUT 15)

@@ -105,4 +105,49 @@ WinterRunStatus run_one_winter(WinterSession &session) noexcept {
   return WinterRunStatus::Completed;
 }
 
+/**
+ * @brief Map a completed winter's ledger onto one registered valley location.
+ * @param session Completed winter session (never modified).
+ * @param region Typed region identifier for the selected valley site.
+ * @return TownWinterSummary for Reedbank, Crosswater, Ironfell or South Ford,
+ *         or std::nullopt fail-closed on paused/unsettled/invalid queries.
+ */
+std::optional<TownWinterSummary>
+summarize_town_winter(const WinterSession &session,
+                      const RegionId region) noexcept {
+  // Refuse summaries until a winter has actually completed and settled.
+  if (session.phase != WinterPhase::Completed || !session.ledger ||
+      !session.committed_inputs || region.value == 0U ||
+      !session.state.world.records.region(region)) {
+    return std::nullopt;
+  }
+  const auto &ledger = *session.ledger;
+  const auto &inputs = *session.committed_inputs;
+  // Resolve strictly by stable typed RegionId rather than array or town index.
+  if (region.value == alder_valley::reedbank.value) {
+    return TownWinterSummary{region,
+                             TownWinterRole::Exporter,
+                             ledger.local.local_use,
+                             ledger.reedbank_stock,
+                             ledger.delivered,
+                             ledger.local.local_shortfall,
+                             0U};
+  }
+  if (region.value == alder_valley::crosswater.value) {
+    return TownWinterSummary{
+        region, TownWinterRole::FerryPort, 0U, 0U, ledger.delivered,
+        0U,     inputs.ferry_capacity};
+  }
+  if (region.value == alder_valley::ironfell.value) {
+    return TownWinterSummary{
+        region,           TownWinterRole::Importer,  0U, 0U,
+        ledger.delivered, ledger.ironfell_shortfall, 0U};
+  }
+  if (region.value == alder_valley::south_ford.value) {
+    return TownWinterSummary{
+        region, TownWinterRole::VacantCrossing, 0U, 0U, 0U, 0U, 0U};
+  }
+  return std::nullopt;
+}
+
 } // namespace game_core
