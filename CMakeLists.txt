@@ -220,8 +220,8 @@ if(CIV_SIM_BUILD_DESKTOP)
         src/platform_sdl3/valley_view.cpp
     )
     target_include_directories(platform_sdl3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/platform_sdl3")
-    # The executable needs SDL's main header. Only the adapter needs the world.
-    target_link_libraries(platform_sdl3 PRIVATE game_core PUBLIC SDL3::SDL3)
+    # Public platform headers expose game_core types and SDL renderer handles.
+    target_link_libraries(platform_sdl3 PUBLIC game_core SDL3::SDL3)
     add_executable(civ_sim src/platform_sdl3/main.cpp)
     target_link_libraries(civ_sim PRIVATE platform_sdl3)
     foreach(target IN ITEMS platform_sdl3 civ_sim)
@@ -295,5 +295,21 @@ if(CIV_SIM_BUILD_DESKTOP)
             add_dependencies(test_town_labels civ_sim)
         endif()
         add_test(NAME town_labels COMMAND test_town_labels)
+
+        # Exercise click picking across starting, resized and scaled layouts.
+        add_executable(test_location_picker tests/test_location_picker.cpp)
+        target_link_libraries(test_location_picker PRIVATE platform_sdl3 game_core)
+        target_compile_options(test_location_picker PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        if(WIN32 AND sdl_type STREQUAL "SHARED_LIBRARY")
+            add_dependencies(test_location_picker civ_sim)
+        endif()
+        # Keep the dummy driver's presented frames isolated per test.
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/location-picker")
+        add_test(NAME location_picker COMMAND test_location_picker)
+        set_tests_properties(location_picker PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/location-picker"
+            ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
+            # Allow slow CI startup while failing any blocked event pump.
+            TIMEOUT 15)
     endif()
 endif()
