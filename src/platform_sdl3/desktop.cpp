@@ -1,4 +1,5 @@
 #include "desktop.hpp"
+#include "valley_labels.hpp"
 #include "valley_view.hpp"
 
 #include "alder_valley.hpp"
@@ -7,6 +8,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 #include <string_view>
 
 namespace platform_sdl3 {
@@ -140,6 +142,9 @@ bool DesktopWindow::present(const game_core::World &world) {
   }
   if (!draw_valley(*renderer_, world)) {
     return fail("draw_valley");
+  }
+  if (!draw_labels(*renderer_, world, std::nullopt)) {
+    return fail("draw_labels");
   }
   if (!SDL_RenderPresent(renderer_)) {
     return fail("SDL_RenderPresent");

@@ -21,6 +21,14 @@ updated: 2027-01-01
 
 **How to apply** — Run `ctest --test-dir build/desktop -R '^window_lifecycle$' --output-on-failure --no-tests=error`. For future window tests, give each test its own working directory and keep the capture hints local. Related to [[INDEX]].
 
+## SDL3 bitmap scaling
+
+* At 240 × 180 the 960 × 540 map spans 240 × 135 pixels. A three-unit dot becomes 0.75 pixels wide. SDL3's software renderer truncates rectangle positions and dimensions separately, so the original labels disappeared. At 1440 × 600, adjacent dots left gaps.
+
+**Why** — Even a successful `SDL_RenderFillRects` can paint zero pixels. The letterboxed output can have slightly different horizontal and vertical scales after rounding.
+
+**How to apply** — Use `SDL_GetRenderLogicalPresentationRect` after drawing the map. In `src/platform_sdl3/valley_labels.cpp`, `bitmap_dot` rounds both edges before calculating the width and height. Check the resulting pixels with `ctest --test-dir build/desktop -R '^town_labels$' --output-on-failure --no-tests=error`. Related to [[INDEX]].
+
 ## clang-tidy check selection
 
 - On MSYS2 MinGW64 with clang-tidy 22.1.7, the default configuration reported only `clang-diagnostic-*` and the project command failed with `Error: no checks enabled.`
