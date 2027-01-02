@@ -76,4 +76,33 @@ WinterEditStatus set_winter_reserve_target(
                           reserve_target);
 }
 
+/**
+ * @brief Submit paused inputs, settle grain delivery and advance one season.
+ * @param session Winter session updated atomically on success.
+ * @return Completed, AlreadyCompleted, InvalidInputs or SeasonFailed.
+ */
+WinterRunStatus run_one_winter(WinterSession &session) noexcept {
+  // Pressing Run after completion must never re-run or advance twice.
+  if (session.phase != WinterPhase::Paused) {
+    return WinterRunStatus::AlreadyCompleted;
+  }
+  // Delegate validation to make_alder_winter rather than duplicating checks.
+  const auto scenario = make_alder_winter(session.opening_seed, session.draft);
+  if (!scenario) {
+    return WinterRunStatus::InvalidInputs;
+  }
+  // Compute the ledger through the canonical grain_shipment settlement pass.
+  const DeliveryLedger ledger = settle_grain_shipment(scenario->inputs);
+  // Advance a copy of the session state so season failure rolls back cleanly.
+  SeasonState next_state = session.state;
+  if (advance_season(next_state, 0U, nullptr) != StepStatus::Advanced) {
+    return WinterRunStatus::SeasonFailed;
+  }
+  session.state = next_state;
+  session.committed_inputs = scenario->inputs;
+  session.ledger = ledger;
+  session.phase = WinterPhase::Completed;
+  return WinterRunStatus::Completed;
+}
+
 } // namespace game_core

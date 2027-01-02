@@ -95,6 +95,12 @@ public:
    */
   [[nodiscard]] WinterControlField focused_control() const noexcept;
 
+  /**
+   * @brief Check whether a paused Run Winter submission rejected invalid input.
+   * @return True while the inline missing/invalid input error indicator is on.
+   */
+  [[nodiscard]] bool has_input_error() const noexcept;
+
   /** @brief Release resources in reverse order. Safe to call repeatedly. */
   void close() noexcept;
 
@@ -202,6 +208,7 @@ private:
   bool owns_sdl_{false};
   bool minimized_{false};
   bool redraw_{false};
+  bool input_error_{false};
 };
 
 /**

@@ -101,6 +101,7 @@ void DesktopWindow::close() noexcept {
   focused_ = WinterControlField::None;
   minimized_ = false;
   redraw_ = false;
+  input_error_ = false;
 }
 
 /** @brief Return the site currently selected in this window, if any. */
@@ -113,6 +114,9 @@ DesktopWindow::selected_region() const noexcept {
 WinterControlField DesktopWindow::focused_control() const noexcept {
   return focused_;
 }
+
+/** @brief Return whether the winter HUD currently displays an input error. */
+bool DesktopWindow::has_input_error() const noexcept { return input_error_; }
 
 /**
  * @brief Preserve the SDL error before teardown can replace it.
@@ -170,6 +174,7 @@ bool DesktopWindow::open(const int width, const int height) {
   }
   selected_.reset();
   focused_ = WinterControlField::None;
+  input_error_ = false;
   redraw_ = true;
   return true;
 }
@@ -374,11 +379,19 @@ bool DesktopWindow::handle_session_click(const float window_x,
   case ClickMapStatus::Mapped:
     break;
   }
-  bool hud_changed{false};
-  if (handle_winter_hud_click(logical_x, logical_y, session, focused_,
-                              hud_changed)) {
-    redraw_ = redraw_ || hud_changed;
+  switch (handle_winter_hud_click(logical_x, logical_y, session, focused_,
+                                  input_error_)) {
+  case WinterHudClickResult::Consumed:
     return true;
+  case WinterHudClickResult::ConsumedChanged:
+    redraw_ = true;
+    return true;
+  case WinterHudClickResult::SeasonFailed:
+    SDL_SetError("Winter season advancement failed");
+    std::cerr << "Run winter failed: " << SDL_GetError() << '\n';
+    return false;
+  case WinterHudClickResult::Outside:
+    break;
   }
   // Clicking outside the HUD bar clears control focus before map picking.
   if (focused_ != WinterControlField::None) {
@@ -398,7 +411,7 @@ void DesktopWindow::handle_session_key(const SDL_Keycode key,
   if (check_click_surface() != ClickMapStatus::Mapped) {
     return;
   }
-  if (handle_winter_hud_key(key, session, focused_)) {
+  if (handle_winter_hud_key(key, session, focused_, input_error_)) {
     redraw_ = true;
   }
 }
@@ -438,7 +451,7 @@ bool DesktopWindow::present(const game_core::World &world,
     return fail("draw_labels");
   }
   if (session != nullptr &&
-      !draw_winter_controls(*renderer_, *session, focused_)) {
+      !draw_winter_controls(*renderer_, *session, focused_, input_error_)) {
     return fail("draw_winter_controls");
   }
   if (!SDL_RenderPresent(renderer_)) {
@@ -499,10 +512,11 @@ WindowStep DesktopWindow::pump(game_core::WinterSession &session) {
     std::cerr << "Window pump requires an open window on the main thread\n";
     return WindowStep::Failed;
   }
-  // Drop stale control focus if the session transitioned out of Paused.
+  // Drop stale control focus or input error if the session already completed.
   if (session.phase != game_core::WinterPhase::Paused &&
-      focused_ != WinterControlField::None) {
+      (focused_ != WinterControlField::None || input_error_)) {
     focused_ = WinterControlField::None;
+    input_error_ = false;
     redraw_ = true;
   }
   SDL_FlushEvent(SDL_EVENT_POLL_SENTINEL);

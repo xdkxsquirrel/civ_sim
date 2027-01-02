@@ -17,6 +17,14 @@ enum class WinterPhase : std::uint8_t { Paused, Completed };
 /** @brief Result of applying one paused winter input edit. */
 enum class WinterEditStatus : std::uint8_t { Applied, NotPaused, OutOfRange };
 
+/** @brief Result of submitting paused edits and running one winter. */
+enum class WinterRunStatus : std::uint8_t {
+  Completed,
+  AlreadyCompleted,
+  InvalidInputs,
+  SeasonFailed
+};
+
 /**
  * @brief Complete caller-owned state for one playable Alder Valley winter.
  *
@@ -63,6 +71,16 @@ set_winter_harvest(WinterSession &session,
 [[nodiscard]] WinterEditStatus
 set_winter_reserve_target(WinterSession &session,
                           std::optional<std::int64_t> reserve_target) noexcept;
+
+/**
+ * @brief Validate paused inputs, settle the grain shipment and advance one
+ *        season atomically.
+ * @param session Active winter session committed only when every step succeeds.
+ * @return Completed on success, AlreadyCompleted if not paused, InvalidInputs
+ *         when draft validation fails, or SeasonFailed if season advancement
+ *         fails. Any non-Completed result leaves session completely unchanged.
+ */
+[[nodiscard]] WinterRunStatus run_one_winter(WinterSession &session) noexcept;
 
 } // namespace game_core
 

@@ -13,6 +13,14 @@ namespace platform_sdl3 {
 /** @brief Editable control box currently accepting keyboard digits. */
 enum class WinterControlField { None, Harvest, Reserve };
 
+/** @brief Result of routing one logical primary click to the winter HUD. */
+enum class WinterHudClickResult {
+  Outside,
+  Consumed,
+  ConsumedChanged,
+  SeasonFailed
+};
+
 /** @brief Immutable top-bar control rectangles in 960-by-540 logical space. */
 struct WinterHudLayout {
   SDL_FRect bar{};
@@ -23,17 +31,18 @@ struct WinterHudLayout {
   SDL_FRect reserve_minus{};
   SDL_FRect reserve_value{};
   SDL_FRect reserve_plus{};
+  SDL_FRect run_button{};
 };
 
 // Keep the paused winter controls in the upper sky strip (y in [21, 84),
 // shadow to 87), clear of Ironfell's top selection bracket (y = 111) and all
-// other markers and nameplates. Right space [684, 924) stays open for
-// 06.2/06.4.
+// other markers and nameplates. Right space [812, 928) stays open for 06.4.
 inline constexpr WinterHudLayout winter_hud_layout{
     {24.0F, 21.0F, 912.0F, 63.0F},  {36.0F, 33.0F, 96.0F, 39.0F},
     {150.0F, 44.0F, 48.0F, 30.0F},  {204.0F, 44.0F, 138.0F, 30.0F},
     {348.0F, 44.0F, 48.0F, 30.0F},  {420.0F, 44.0F, 48.0F, 30.0F},
-    {474.0F, 44.0F, 138.0F, 30.0F}, {618.0F, 44.0F, 48.0F, 30.0F}};
+    {474.0F, 44.0F, 138.0F, 30.0F}, {618.0F, 44.0F, 48.0F, 30.0F},
+    {678.0F, 44.0F, 128.0F, 30.0F}};
 
 /**
  * @brief Render crisp edge-snapped 5-by-7 bitmap text in logical HUD space.
@@ -47,41 +56,45 @@ inline constexpr WinterHudLayout winter_hud_layout{
                                  std::string_view text, SDL_Color color);
 
 /**
- * @brief Draw the winter controls bar showing phase, harvest and reserve.
+ * @brief Draw the winter controls bar showing phase, inputs, Run Winter and
+ *        optional inline input error feedback.
  * @param renderer Map renderer in the valley's logical coordinate space.
  * @param session Read-only winter session providing phase and draft values.
  * @param focused Control box currently focused for keyboard digit editing.
+ * @param input_error True when a paused Run Winter click failed validation.
  * @return False with an SDL diagnostic on any rendering failure.
  */
 [[nodiscard]] bool draw_winter_controls(SDL_Renderer &renderer,
                                         const game_core::WinterSession &session,
-                                        WinterControlField focused);
+                                        WinterControlField focused,
+                                        bool input_error = false);
 
 /**
  * @brief Apply one primary mouse press in logical space to the winter HUD.
  * @param logical_x Converted horizontal coordinate in [0, 960).
  * @param logical_y Converted vertical coordinate in [0, 540).
- * @param session Winter session edited when paused and clicking a stepper.
+ * @param session Winter session edited by steppers or run via Run Winter.
  * @param focused Updated when focusing or clearing a value box.
- * @param changed Set true when draft or focus changed and a redraw is needed.
- * @return True if the click landed inside the HUD bar (consumed without map
- *         picking), false if outside the HUD bar.
+ * @param input_error Set on invalid submit and cleared on edit or valid run.
+ * @return Outside if outside the HUD bar, Consumed or ConsumedChanged when
+ *         handled inside the bar, or SeasonFailed if season advancement fails.
  */
-[[nodiscard]] bool handle_winter_hud_click(float logical_x, float logical_y,
-                                           game_core::WinterSession &session,
-                                           WinterControlField &focused,
-                                           bool &changed) noexcept;
+[[nodiscard]] WinterHudClickResult handle_winter_hud_click(
+    float logical_x, float logical_y, game_core::WinterSession &session,
+    WinterControlField &focused, bool &input_error) noexcept;
 
 /**
  * @brief Apply one keyboard key press to the focused winter control box.
  * @param key SDL keycode from SDL_EVENT_KEY_DOWN.
  * @param session Winter session edited while paused.
  * @param focused Active control box (cleared on Escape or when not paused).
- * @return True when draft or focus changed and requires a redraw.
+ * @param input_error Cleared whenever an edit succeeds or session completes.
+ * @return True when draft, focus or error state changed and needs a redraw.
  */
 [[nodiscard]] bool handle_winter_hud_key(SDL_Keycode key,
                                          game_core::WinterSession &session,
-                                         WinterControlField &focused) noexcept;
+                                         WinterControlField &focused,
+                                         bool &input_error) noexcept;
 
 } // namespace platform_sdl3
 
