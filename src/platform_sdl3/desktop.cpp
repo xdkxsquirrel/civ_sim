@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <optional>
@@ -44,6 +45,40 @@ namespace {
 
 } // namespace
 
+/**
+ * @brief Test logical coordinates against the immutable marker rectangles.
+ * @param logical_x Horizontal position in the 960-by-540 logical valley.
+ * @param logical_y Vertical position in the 960-by-540 logical valley.
+ * @return The matched site's typed RegionId, or no value on miss or invalid
+ *         coordinates.
+ */
+std::optional<game_core::RegionId>
+pick_location(const float logical_x, const float logical_y) noexcept {
+  // Reject non-finite values and clicks outside the half-open logical map.
+  if (!std::isfinite(logical_x) || !std::isfinite(logical_y) ||
+      logical_x < 0.0F || logical_x >= static_cast<float>(valley_width) ||
+      logical_y < 0.0F || logical_y >= static_cast<float>(valley_height)) {
+    return std::nullopt;
+  }
+  // Match half-open marker bounds [left, right) x [top, bottom) without
+  // rounding so adjacent edges stay exact.
+  for (const auto &marker : valley_layout) {
+    const auto &bounds = marker.bounds;
+    if (logical_x >= bounds.x && logical_x < bounds.x + bounds.w &&
+        logical_y >= bounds.y && logical_y < bounds.y + bounds.h) {
+      return marker.region;
+    }
+  }
+  return std::nullopt;
+}
+
+void detail::set_coordinate_mapper(DesktopWindow &window,
+                                   const WindowToLogicalFn mapper) noexcept {
+  // Always keep a non-null converter; nullptr restores SDL's production call.
+  window.coordinate_mapper_ =
+      mapper != nullptr ? mapper : &SDL_RenderCoordinatesFromWindow;
+}
+
 /** @brief Release an open window on normal exit and early returns. */
 DesktopWindow::~DesktopWindow() noexcept { close(); }
 
@@ -62,8 +97,15 @@ void DesktopWindow::close() noexcept {
     owns_sdl_ = false;
   }
   id_ = 0U;
+  selected_.reset();
   minimized_ = false;
   redraw_ = false;
+}
+
+/** @brief Return the site currently selected in this window, if any. */
+std::optional<game_core::RegionId>
+DesktopWindow::selected_region() const noexcept {
+  return selected_;
 }
 
 /**
@@ -114,7 +156,152 @@ bool DesktopWindow::open(const int width, const int height) {
   if (renderer_ == nullptr) {
     return fail("SDL_CreateRenderer");
   }
+  // Establish the letterboxed valley presentation before any click arrives so
+  // coordinate conversion uses the live layout even prior to the first frame.
+  if (!SDL_SetRenderLogicalPresentation(renderer_, valley_width, valley_height,
+                                        SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
+    return fail("SDL_SetRenderLogicalPresentation");
+  }
+  selected_.reset();
   redraw_ = true;
+  return true;
+}
+
+/**
+ * @brief Confirm the window is visible, non-empty and using valley
+ * presentation.
+ * @return Mapped when safe to convert coordinates, Ignored when minimized or
+ *         empty, or Failed on an SDL query or mismatched logical presentation.
+ */
+DesktopWindow::ClickMapStatus DesktopWindow::check_click_surface() const {
+  // Ignore clicks while the window is minimized.
+  if (minimized_ ||
+      (SDL_GetWindowFlags(window_) & SDL_WINDOW_MINIMIZED) != 0U) {
+    return ClickMapStatus::Ignored;
+  }
+  int window_w{0};
+  int window_h{0};
+  int output_w{0};
+  int output_h{0};
+  if (!SDL_GetWindowSize(window_, &window_w, &window_h) ||
+      !SDL_GetRenderOutputSize(renderer_, &output_w, &output_h)) {
+    std::cerr << "Window or output size query failed: " << SDL_GetError()
+              << '\n';
+    return ClickMapStatus::Failed;
+  }
+  int logical_w{0};
+  int logical_h{0};
+  SDL_RendererLogicalPresentation mode{SDL_LOGICAL_PRESENTATION_DISABLED};
+  if (!SDL_GetRenderLogicalPresentation(renderer_, &logical_w, &logical_h,
+                                        &mode)) {
+    std::cerr << "SDL_GetRenderLogicalPresentation failed: " << SDL_GetError()
+              << '\n';
+    return ClickMapStatus::Failed;
+  }
+  // Refuse to interpret clicks if the renderer is no longer in valley space.
+  if (mode != SDL_LOGICAL_PRESENTATION_LETTERBOX || logical_w != valley_width ||
+      logical_h != valley_height) {
+    SDL_SetError("Renderer logical presentation does not match Alder Valley");
+    std::cerr << "Click coordinate conversion failed: " << SDL_GetError()
+              << '\n';
+    return ClickMapStatus::Failed;
+  }
+  SDL_FRect map_rect{};
+  if (!SDL_GetRenderLogicalPresentationRect(renderer_, &map_rect)) {
+    std::cerr << "SDL_GetRenderLogicalPresentationRect failed: "
+              << SDL_GetError() << '\n';
+    return ClickMapStatus::Failed;
+  }
+  // Ignore empty windows or tiny windows whose letterboxed map collapses to 0.
+  if (window_w <= 0 || window_h <= 0 || output_w <= 0 || output_h <= 0 ||
+      map_rect.w <= 0.0F || map_rect.h <= 0.0F) {
+    return ClickMapStatus::Ignored;
+  }
+  return ClickMapStatus::Mapped;
+}
+
+/**
+ * @brief Convert one primary click into the logical valley space via SDL.
+ * @param window_x Horizontal click position in window coordinates.
+ * @param window_y Vertical click position in window coordinates.
+ * @param logical_x Receives the logical X coordinate on Mapped.
+ * @param logical_y Receives the logical Y coordinate on Mapped.
+ * @return Mapped inside the valley, Ignored for margins or minimized/empty
+ *         windows, or Failed on a renderer or conversion error.
+ */
+DesktopWindow::ClickMapStatus
+DesktopWindow::map_click_to_logical(const float window_x, const float window_y,
+                                    float &logical_x, float &logical_y) const {
+  const ClickMapStatus surface = check_click_surface();
+  if (surface != ClickMapStatus::Mapped) {
+    return surface;
+  }
+  // Convert window coordinates to logical map coordinates exactly once,
+  // respecting current pixel density and letterboxing.
+  if (!coordinate_mapper_(renderer_, window_x, window_y, &logical_x,
+                          &logical_y)) {
+    std::cerr << "SDL_RenderCoordinatesFromWindow failed: " << SDL_GetError()
+              << '\n';
+    return ClickMapStatus::Failed;
+  }
+  if (!std::isfinite(logical_x) || !std::isfinite(logical_y)) {
+    SDL_SetError("Non-finite logical click coordinates");
+    std::cerr << "Click coordinate conversion failed: " << SDL_GetError()
+              << '\n';
+    return ClickMapStatus::Failed;
+  }
+  // Clicks in letterbox bars map outside [0, valley_width) x [0, valley_height)
+  // and must leave any current selection untouched.
+  if (logical_x < 0.0F || logical_x >= static_cast<float>(valley_width) ||
+      logical_y < 0.0F || logical_y >= static_cast<float>(valley_height)) {
+    return ClickMapStatus::Ignored;
+  }
+  return ClickMapStatus::Mapped;
+}
+
+/**
+ * @brief Validate and apply a primary click against the supplied world.
+ * @param window_x Horizontal click position in window coordinates.
+ * @param window_y Vertical click position in window coordinates.
+ * @param world Read-only snapshot checked for region existence.
+ * @return True when handled or ignored cleanly, false on conversion or
+ *         unregistered-region error without modifying the selection.
+ */
+bool DesktopWindow::handle_primary_click(const float window_x,
+                                         const float window_y,
+                                         const game_core::World &world) {
+  float logical_x{0.0F};
+  float logical_y{0.0F};
+  switch (map_click_to_logical(window_x, window_y, logical_x, logical_y)) {
+  case ClickMapStatus::Ignored:
+    return true;
+  case ClickMapStatus::Failed:
+    return false;
+  case ClickMapStatus::Mapped:
+    break;
+  }
+  const auto candidate = pick_location(logical_x, logical_y);
+  // A click on empty map space clears an active selection and schedules redraw.
+  if (!candidate) {
+    if (selected_.has_value()) {
+      selected_.reset();
+      redraw_ = true;
+    }
+    return true;
+  }
+  // Distinguish an unregistered region from a miss; never commit an absent ID.
+  if (!world.records.region(*candidate)) {
+    SDL_SetError("Picked region %u is not registered in world",
+                 static_cast<unsigned>(candidate->value));
+    std::cerr << "Location selection failed: " << SDL_GetError() << '\n';
+    return false;
+  }
+  // Repeat clicks on the active site keep the single highlight without
+  // toggling.
+  if (!selected_ || selected_->value != candidate->value) {
+    selected_ = candidate;
+    redraw_ = true;
+  }
   return true;
 }
 
@@ -129,8 +316,12 @@ bool DesktopWindow::present(const game_core::World &world) {
   if (!SDL_GetRenderOutputSize(renderer_, &width, &height)) {
     return fail("SDL_GetRenderOutputSize");
   }
-  // Leave the redraw pending until a drawable exists again.
-  if (width <= 0 || height <= 0) {
+  SDL_FRect map_rect{};
+  if (!SDL_GetRenderLogicalPresentationRect(renderer_, &map_rect)) {
+    return fail("SDL_GetRenderLogicalPresentationRect");
+  }
+  // Leave the redraw pending until a non-empty map drawable exists again.
+  if (width <= 0 || height <= 0 || map_rect.w <= 0.0F || map_rect.h <= 0.0F) {
     return true;
   }
   // Fill the letterbox margins with the same blue as the map border.
@@ -143,7 +334,7 @@ bool DesktopWindow::present(const game_core::World &world) {
   if (!draw_valley(*renderer_, world)) {
     return fail("draw_valley");
   }
-  if (!draw_labels(*renderer_, world, std::nullopt)) {
+  if (!draw_labels(*renderer_, world, selected_)) {
     return fail("draw_labels");
   }
   if (!SDL_RenderPresent(renderer_)) {
@@ -156,13 +347,17 @@ bool DesktopWindow::present(const game_core::World &world) {
 /**
  * @brief Coalesce exposure and resize events into a single redraw.
  * @param world Read-only snapshot for the valley drawing pass.
- * @return Running while open, Closed on quit, or Failed on misuse or SDL error.
+ * @return Running while open, Closed on quit, or Failed on misuse, click error
+ *         or SDL failure.
  */
 WindowStep DesktopWindow::pump(const game_core::World &world) {
   if (renderer_ == nullptr || !SDL_IsMainThread()) {
     std::cerr << "Window pump requires an open window on the main thread\n";
     return WindowStep::Failed;
   }
+  // Clear any poll sentinel left behind by a prior early return or 64-event
+  // cap so newly queued events behind it are processed in this pass.
+  SDL_FlushEvent(SDL_EVENT_POLL_SENTINEL);
   // A batch of 64 absorbs resize bursts while bounding work before a frame.
   constexpr int event_limit{64};
   SDL_Event event{};
@@ -170,6 +365,16 @@ WindowStep DesktopWindow::pump(const game_core::World &world) {
     if (event.type == SDL_EVENT_QUIT) {
       close();
       return WindowStep::Closed;
+    }
+    // Only process primary mouse presses targeted at this window; ignore
+    // releases, non-primary buttons and foreign windows.
+    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+      if (event.button.windowID == id_ &&
+          event.button.button == SDL_BUTTON_LEFT &&
+          !handle_primary_click(event.button.x, event.button.y, world)) {
+        return WindowStep::Failed;
+      }
+      continue;
     }
     // Only read the window member for window events addressed to this view.
     if (event.type < SDL_EVENT_WINDOW_FIRST ||

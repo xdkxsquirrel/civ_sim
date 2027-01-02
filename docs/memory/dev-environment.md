@@ -29,6 +29,15 @@ updated: 2027-01-01
 
 **How to apply** — Use `SDL_GetRenderLogicalPresentationRect` after drawing the map. In `src/platform_sdl3/valley_labels.cpp`, `bitmap_dot` rounds both edges before calculating the width and height. Check the resulting pixels with `ctest --test-dir build/desktop -R '^town_labels$' --output-on-failure --no-tests=error`. Related to [[INDEX]].
 
+## SDL3 poll sentinels and dummy pixel density
+
+* `SDL_PollEvent` appends an `SDL_EVENT_POLL_SENTINEL` to mark the end of one poll cycle. If a bounded event loop returns early (such as `DesktopWindow::pump` returning `WindowStep::Failed` on a rejected click) before draining the sentinel, subsequent `SDL_PushEvent` calls queue behind that sentinel and the next `SDL_PollEvent` returns `false` immediately without reading new events.
+* SDL3's `dummy` and `offscreen` video drivers hardcode `pixel_density = 1.0f`, so `SDL_GetWindowSize` and `SDL_GetRenderOutputSize` never differ on headless runs.
+
+**Why** — Leaving a stale sentinel in the queue hides recovery events on the next pump, and relying on the dummy driver alone leaves window-versus-output pixel scaling untested.
+
+**How to apply** — Call `SDL_FlushEvent(SDL_EVENT_POLL_SENTINEL)` at the start of `DesktopWindow::pump` so every batch sees newly queued events. For deterministic high-DPI and SDL conversion-error checks without a physical high-DPI monitor, use `platform_sdl3::detail::set_coordinate_mapper` with a higher-density offscreen software renderer and run `ctest --test-dir build/desktop -R '^location_picker$' --output-on-failure --no-tests=error`. Related to [[INDEX]].
+
 ## clang-tidy check selection
 
 - On MSYS2 MinGW64 with clang-tidy 22.1.7, the default configuration reported only `clang-diagnostic-*` and the project command failed with `Error: no checks enabled.`
