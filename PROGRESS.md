@@ -162,3 +162,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — In `grain_shipment.hpp`, `game_core::settle_grain_shipment(const WinterInputs &)` returns a `DeliveryLedger` with the opening `local` allocation, closing `reedbank_stock`, sacks `delivered` and `ironfell_shortfall`.
 * **Behavior** — One export plan determines both the debit from Reedbank and the credit to Ironfell. Closing stock includes the reserve and unsent surplus. Repeating the calculation leaves inputs and previous results unchanged.
 * **Verification** — `cmake --build build --target test_delivery_ledger` builds the headless test. `ctest --test-dir build -R '^delivery_ledger$' --output-on-failure --no-tests=error` checks grain and demand balances, partial and zero shipments, count limits, missing inputs and interleaved replay.
+
+### Issue #30 — Alder Valley winter shipment replay
+
+* **Date** — 2027-01-01
+* **Target** — The headless `winter_shipments` test runs editable drafts through `make_alder_winter` and `settle_grain_shipment` on fresh valleys at both seed limits.
+* **Behavior** — README runs A, B and C deliver 30, 10 and 20 sacks, leaving Ironfell short by 0, 20 and 10. Raising the harvest from 90 to 91 sends the first sack. Reordered runs and a retry after a missing reserve check that inputs and starting state stay independent.
+* **Verification** — `cmake --build build --target test_winter_shipments` builds the test. `ctest --test-dir build -R '^winter_shipments$' --output-on-failure --no-tests=error` checks every request, ledger field, grain and demand balance, and the untouched valley state.

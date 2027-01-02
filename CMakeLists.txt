@@ -131,6 +131,12 @@ if(BUILD_TESTING)
     target_compile_options(test_delivery_ledger PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME delivery_ledger COMMAND test_delivery_ledger)
 
+    # Replay the README winters from editable drafts through the final ledger.
+    add_executable(test_winter_shipments tests/test_winter_shipments.cpp)
+    target_link_libraries(test_winter_shipments PRIVATE game_core)
+    target_compile_options(test_winter_shipments PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME winter_shipments COMMAND test_winter_shipments)
+
     # Run the same source checks locally and in headless CI.
     add_test(NAME game_core_quality
         COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
