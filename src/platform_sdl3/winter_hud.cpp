@@ -136,10 +136,11 @@ constexpr HudGlyph hud_atlas[]{{' ', {}},
     return false;
   }
   const std::array controls{
-      winter_hud_layout.status_badge,  winter_hud_layout.harvest_minus,
-      winter_hud_layout.harvest_value, winter_hud_layout.harvest_plus,
-      winter_hud_layout.reserve_minus, winter_hud_layout.reserve_value,
-      winter_hud_layout.reserve_plus,  winter_hud_layout.run_button};
+      winter_hud_layout.status_badge,    winter_hud_layout.harvest_minus,
+      winter_hud_layout.harvest_value,   winter_hud_layout.harvest_plus,
+      winter_hud_layout.reserve_minus,   winter_hud_layout.reserve_value,
+      winter_hud_layout.reserve_plus,    winter_hud_layout.run_button,
+      winter_hud_layout.try_again_button};
   for (std::size_t i = 0; i < controls.size(); ++i) {
     const auto &c = controls[i];
     if (c.w <= 0.0F || c.h <= 0.0F || c.x < bar.x || c.y < bar.y ||
@@ -321,7 +322,7 @@ format_sacks(const std::optional<std::int64_t> value,
 }
 
 /**
- * @brief Paint the Run Winter action button and optional inline input error.
+ * @brief Paint the Run Winter and Try Again buttons plus inline input error.
  * @param renderer Logical map renderer.
  * @param paused Whether the session can currently submit and run.
  * @param input_error True when a prior submit failed validation while paused.
@@ -335,9 +336,17 @@ format_sacks(const std::optional<std::int64_t> value,
   const SDL_Color fill = paused ? SDL_Color{0x17, 0x3c, 0x2c, 255}
                                 : SDL_Color{0x1e, 0x35, 0x47, 255};
   const SDL_Color ink = paused ? ink_ivory : ink_muted;
+  // Emphasize Try Again after completion; keep it subtle while paused.
+  const SDL_Color reset_border = paused ? SDL_Color{0x83, 0xbc, 0xf4, 255}
+                                        : SDL_Color{0xff, 0xed, 0xb6, 255};
+  const SDL_Color reset_fill = paused ? SDL_Color{0x1c, 0x3f, 0x5c, 255}
+                                      : SDL_Color{0x24, 0x4c, 0x6b, 255};
   const auto &btn = winter_hud_layout.run_button;
+  const auto &try_btn = winter_hud_layout.try_again_button;
   if (!draw_box(renderer, btn, border, fill) ||
-      !draw_centered_text(renderer, btn, "Run Winter", ink)) {
+      !draw_centered_text(renderer, btn, "Run Winter", ink) ||
+      !draw_box(renderer, try_btn, reset_border, reset_fill) ||
+      !draw_centered_text(renderer, try_btn, "Try Again", ink_ivory)) {
     return false;
   }
   // Place inline error directly above Run Winter on the field-title baseline.
@@ -346,6 +355,32 @@ format_sacks(const std::optional<std::int64_t> value,
                          "Fix missing input", ink_missing);
   }
   return true;
+}
+
+/**
+ * @brief Reset the winter session to pre-harvest on a primary Try Again click.
+ * @param session Active winter session reset with ResetInputs::KeepDraft.
+ * @param focused Active control box, cleared on reset.
+ * @param input_error Stale inline error indicator, cleared on reset.
+ * @return ConsumedChanged when visual state changed, Consumed when already
+ *         cleanly paused, or ResetFailed on valley rebuild failure.
+ */
+[[nodiscard]] WinterHudClickResult
+handle_try_again_click(game_core::WinterSession &session,
+                       WinterControlField &focused,
+                       bool &input_error) noexcept {
+  const bool visual_change = session.phase != game_core::WinterPhase::Paused ||
+                             session.ledger.has_value() ||
+                             session.committed_inputs.has_value() ||
+                             focused != WinterControlField::None || input_error;
+  if (!game_core::reset_winter_session(session,
+                                       game_core::ResetInputs::KeepDraft)) {
+    return WinterHudClickResult::ResetFailed;
+  }
+  focused = WinterControlField::None;
+  input_error = false;
+  return visual_change ? WinterHudClickResult::ConsumedChanged
+                       : WinterHudClickResult::Consumed;
 }
 
 /**
@@ -549,6 +584,9 @@ WinterHudClickResult handle_winter_hud_click(const float logical_x,
   }
   if (contains(winter_hud_layout.run_button, logical_x, logical_y)) {
     return handle_run_button_click(session, focused, input_error);
+  }
+  if (contains(winter_hud_layout.try_again_button, logical_x, logical_y)) {
+    return handle_try_again_click(session, focused, input_error);
   }
   bool changed{false};
   // Ignore all HUD edits once the winter has already completed.

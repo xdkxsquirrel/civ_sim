@@ -391,6 +391,10 @@ bool DesktopWindow::handle_session_click(const float window_x,
     SDL_SetError("Winter season advancement failed");
     std::cerr << "Run winter failed: " << SDL_GetError() << '\n';
     return false;
+  case WinterHudClickResult::ResetFailed:
+    SDL_SetError("Winter session reset failed");
+    std::cerr << "Try again reset failed: " << SDL_GetError() << '\n';
+    return false;
   case WinterHudClickResult::Outside:
     break;
   }

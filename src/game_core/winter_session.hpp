@@ -25,6 +25,9 @@ enum class WinterRunStatus : std::uint8_t {
   SeasonFailed
 };
 
+/** @brief Policy for draft inputs when resetting a winter session. */
+enum class ResetInputs : std::uint8_t { KeepDraft, RestoreUsual };
+
 /** @brief Role played by an Alder Valley site during the winter shipment. */
 enum class TownWinterRole : std::uint8_t {
   Exporter,
@@ -110,6 +113,16 @@ set_winter_reserve_target(WinterSession &session,
  */
 [[nodiscard]] std::optional<TownWinterSummary>
 summarize_town_winter(const WinterSession &session, RegionId region) noexcept;
+
+/**
+ * @brief Rebuild the pristine pre-harvest Alder Valley without carryover.
+ * @param session Winter session restored atomically to Spring Year 1 Paused.
+ * @param mode Whether to keep current draft values or restore run A defaults.
+ * @return True on success; false leaving session unchanged if valley setup
+ *         fails.
+ */
+[[nodiscard]] bool reset_winter_session(WinterSession &session,
+                                        ResetInputs mode) noexcept;
 
 } // namespace game_core
 
