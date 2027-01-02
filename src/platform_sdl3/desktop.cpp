@@ -17,10 +17,10 @@ namespace {
 
 /**
  * @brief Wait for input between updates instead of continuously polling.
- * @param world The original valley, valid throughout the session.
+ * @param session Playable Alder Valley winter session.
  * @return EXIT_SUCCESS on normal close, EXIT_FAILURE on any SDL error.
  */
-[[nodiscard]] int run_window(const game_core::World &world) {
+[[nodiscard]] int run_window(game_core::WinterSession &session) {
   DesktopWindow window{};
   // Start with the planned 16:9 valley canvas at one window unit per point.
   if (!window.open(valley_width, valley_height)) {
@@ -28,7 +28,7 @@ namespace {
   }
   // Draw immediately, then leave the wake-up event queued for the next pump.
   for (;;) {
-    switch (window.pump(world)) {
+    switch (window.pump(session)) {
     case WindowStep::Closed:
       return EXIT_SUCCESS;
     case WindowStep::Failed:
@@ -98,6 +98,7 @@ void DesktopWindow::close() noexcept {
   }
   id_ = 0U;
   selected_.reset();
+  focused_ = WinterControlField::None;
   minimized_ = false;
   redraw_ = false;
 }
@@ -106,6 +107,11 @@ void DesktopWindow::close() noexcept {
 std::optional<game_core::RegionId>
 DesktopWindow::selected_region() const noexcept {
   return selected_;
+}
+
+/** @brief Return the winter HUD control box currently focused, if any. */
+WinterControlField DesktopWindow::focused_control() const noexcept {
+  return focused_;
 }
 
 /**
@@ -163,6 +169,7 @@ bool DesktopWindow::open(const int width, const int height) {
     return fail("SDL_SetRenderLogicalPresentation");
   }
   selected_.reset();
+  focused_ = WinterControlField::None;
   redraw_ = true;
   return true;
 }
@@ -260,26 +267,44 @@ DesktopWindow::map_click_to_logical(const float window_x, const float window_y,
 }
 
 /**
- * @brief Validate and apply a primary click against the supplied world.
- * @param window_x Horizontal click position in window coordinates.
- * @param window_y Vertical click position in window coordinates.
- * @param world Read-only snapshot checked for region existence.
- * @return True when handled or ignored cleanly, false on conversion or
- *         unregistered-region error without modifying the selection.
+ * @brief Apply one window event belonging to this window.
+ * @param event Polled SDL event.
+ * @return Closed on close request, Continue otherwise.
  */
-bool DesktopWindow::handle_primary_click(const float window_x,
-                                         const float window_y,
-                                         const game_core::World &world) {
-  float logical_x{0.0F};
-  float logical_y{0.0F};
-  switch (map_click_to_logical(window_x, window_y, logical_x, logical_y)) {
-  case ClickMapStatus::Ignored:
-    return true;
-  case ClickMapStatus::Failed:
-    return false;
-  case ClickMapStatus::Mapped:
-    break;
+DesktopWindow::WindowEventResult
+DesktopWindow::handle_window_event(const SDL_Event &event) noexcept {
+  // Only read the window member for window events addressed to this view.
+  if (event.type < SDL_EVENT_WINDOW_FIRST ||
+      event.type > SDL_EVENT_WINDOW_LAST || event.window.windowID != id_) {
+    return WindowEventResult::Continue;
   }
+  if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+    close();
+    return WindowEventResult::Closed;
+  }
+  if (event.type == SDL_EVENT_WINDOW_MINIMIZED) {
+    minimized_ = true;
+  } else if (event.type == SDL_EVENT_WINDOW_RESTORED ||
+             event.type == SDL_EVENT_WINDOW_MAXIMIZED) {
+    minimized_ = false;
+    redraw_ = true;
+  } else if (event.type == SDL_EVENT_WINDOW_RESIZED ||
+             event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
+             event.type == SDL_EVENT_WINDOW_EXPOSED) {
+    redraw_ = true;
+  }
+  return WindowEventResult::Continue;
+}
+
+/**
+ * @brief Commit a map marker pick or clear selection on empty map space.
+ * @param logical_x Logical horizontal coordinate in [0, 960).
+ * @param logical_y Logical vertical coordinate in [0, 540).
+ * @param world Read-only snapshot checked for region existence.
+ * @return False if a matched marker is absent from world.records.
+ */
+bool DesktopWindow::apply_map_pick(const float logical_x, const float logical_y,
+                                   const game_core::World &world) {
   const auto candidate = pick_location(logical_x, logical_y);
   // A click on empty map space clears an active selection and schedules redraw.
   if (!candidate) {
@@ -306,11 +331,86 @@ bool DesktopWindow::handle_primary_click(const float window_x,
 }
 
 /**
- * @brief Publish a complete map at the current drawable size.
+ * @brief Validate and apply a primary click against the supplied world.
+ * @param window_x Horizontal click position in window coordinates.
+ * @param window_y Vertical click position in window coordinates.
+ * @param world Read-only snapshot checked for region existence.
+ * @return True when handled or ignored cleanly, false on conversion or
+ *         unregistered-region error without modifying the selection.
+ */
+bool DesktopWindow::handle_primary_click(const float window_x,
+                                         const float window_y,
+                                         const game_core::World &world) {
+  float logical_x{0.0F};
+  float logical_y{0.0F};
+  switch (map_click_to_logical(window_x, window_y, logical_x, logical_y)) {
+  case ClickMapStatus::Ignored:
+    return true;
+  case ClickMapStatus::Failed:
+    return false;
+  case ClickMapStatus::Mapped:
+    return apply_map_pick(logical_x, logical_y, world);
+  }
+  return false;
+}
+
+/**
+ * @brief Route a primary click to winter HUD controls before map picking.
+ * @param window_x Horizontal click position in window coordinates.
+ * @param window_y Vertical click position in window coordinates.
+ * @param session Active winter session edited by HUD steppers or focus boxes.
+ * @return False on conversion error or an unregistered matched map region.
+ */
+bool DesktopWindow::handle_session_click(const float window_x,
+                                         const float window_y,
+                                         game_core::WinterSession &session) {
+  float logical_x{0.0F};
+  float logical_y{0.0F};
+  switch (map_click_to_logical(window_x, window_y, logical_x, logical_y)) {
+  case ClickMapStatus::Ignored:
+    return true;
+  case ClickMapStatus::Failed:
+    return false;
+  case ClickMapStatus::Mapped:
+    break;
+  }
+  bool hud_changed{false};
+  if (handle_winter_hud_click(logical_x, logical_y, session, focused_,
+                              hud_changed)) {
+    redraw_ = redraw_ || hud_changed;
+    return true;
+  }
+  // Clicking outside the HUD bar clears control focus before map picking.
+  if (focused_ != WinterControlField::None) {
+    focused_ = WinterControlField::None;
+    redraw_ = true;
+  }
+  return apply_map_pick(logical_x, logical_y, session.state.world);
+}
+
+/**
+ * @brief Forward keyboard edits to the focused control when visible/non-empty.
+ * @param key SDL keycode from SDL_EVENT_KEY_DOWN.
+ * @param session Playable winter session updated while paused.
+ */
+void DesktopWindow::handle_session_key(const SDL_Keycode key,
+                                       game_core::WinterSession &session) {
+  if (check_click_surface() != ClickMapStatus::Mapped) {
+    return;
+  }
+  if (handle_winter_hud_key(key, session, focused_)) {
+    redraw_ = true;
+  }
+}
+
+/**
+ * @brief Publish a complete map and optional winter HUD at the drawable size.
  * @param world Starting snapshot shared by the entire drawing pass.
+ * @param session Optional winter session for rendering interactive HUD widgets.
  * @return True after a frame or deferral, false on an SDL error.
  */
-bool DesktopWindow::present(const game_core::World &world) {
+bool DesktopWindow::present(const game_core::World &world,
+                            const game_core::WinterSession *const session) {
   int width{0};
   int height{0};
   if (!SDL_GetRenderOutputSize(renderer_, &width, &height)) {
@@ -336,6 +436,10 @@ bool DesktopWindow::present(const game_core::World &world) {
   }
   if (!draw_labels(*renderer_, world, selected_)) {
     return fail("draw_labels");
+  }
+  if (session != nullptr &&
+      !draw_winter_controls(*renderer_, *session, focused_)) {
+    return fail("draw_winter_controls");
   }
   if (!SDL_RenderPresent(renderer_)) {
     return fail("SDL_RenderPresent");
@@ -366,8 +470,6 @@ WindowStep DesktopWindow::pump(const game_core::World &world) {
       close();
       return WindowStep::Closed;
     }
-    // Only process primary mouse presses targeted at this window; ignore
-    // releases, non-primary buttons and foreign windows.
     if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
       if (event.button.windowID == id_ &&
           event.button.button == SDL_BUTTON_LEFT &&
@@ -376,28 +478,60 @@ WindowStep DesktopWindow::pump(const game_core::World &world) {
       }
       continue;
     }
-    // Only read the window member for window events addressed to this view.
-    if (event.type < SDL_EVENT_WINDOW_FIRST ||
-        event.type > SDL_EVENT_WINDOW_LAST || event.window.windowID != id_) {
-      continue;
+    if (handle_window_event(event) == WindowEventResult::Closed) {
+      return WindowStep::Closed;
     }
-    if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+  }
+  if (redraw_ && !minimized_ && !present(world, nullptr)) {
+    return WindowStep::Failed;
+  }
+  return WindowStep::Running;
+}
+
+/**
+ * @brief Process window, mouse and keyboard events for one winter session.
+ * @param session Playable winter session updated via game_core controls.
+ * @return Running while open, Closed on quit, or Failed on misuse, click error
+ *         or SDL failure.
+ */
+WindowStep DesktopWindow::pump(game_core::WinterSession &session) {
+  if (renderer_ == nullptr || !SDL_IsMainThread()) {
+    std::cerr << "Window pump requires an open window on the main thread\n";
+    return WindowStep::Failed;
+  }
+  // Drop stale control focus if the session transitioned out of Paused.
+  if (session.phase != game_core::WinterPhase::Paused &&
+      focused_ != WinterControlField::None) {
+    focused_ = WinterControlField::None;
+    redraw_ = true;
+  }
+  SDL_FlushEvent(SDL_EVENT_POLL_SENTINEL);
+  constexpr int event_limit{64};
+  SDL_Event event{};
+  for (int i = 0; i < event_limit && SDL_PollEvent(&event); ++i) {
+    if (event.type == SDL_EVENT_QUIT) {
       close();
       return WindowStep::Closed;
     }
-    if (event.type == SDL_EVENT_WINDOW_MINIMIZED) {
-      minimized_ = true;
-    } else if (event.type == SDL_EVENT_WINDOW_RESTORED ||
-               event.type == SDL_EVENT_WINDOW_MAXIMIZED) {
-      minimized_ = false;
-      redraw_ = true;
-    } else if (event.type == SDL_EVENT_WINDOW_RESIZED ||
-               event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
-               event.type == SDL_EVENT_WINDOW_EXPOSED) {
-      redraw_ = true;
+    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+      if (event.button.windowID == id_ &&
+          event.button.button == SDL_BUTTON_LEFT &&
+          !handle_session_click(event.button.x, event.button.y, session)) {
+        return WindowStep::Failed;
+      }
+      continue;
+    }
+    if (event.type == SDL_EVENT_KEY_DOWN) {
+      if (event.key.windowID == id_) {
+        handle_session_key(event.key.key, session);
+      }
+      continue;
+    }
+    if (handle_window_event(event) == WindowEventResult::Closed) {
+      return WindowStep::Closed;
     }
   }
-  if (redraw_ && !minimized_ && !present(world)) {
+  if (redraw_ && !minimized_ && !present(session.state.world, &session)) {
     return WindowStep::Failed;
   }
   return WindowStep::Running;
@@ -427,17 +561,18 @@ int run_desktop(const int argc, char **argv) {
     return EXIT_FAILURE;
   }
 
-  const auto valley = game_core::make_alder_valley(game_core::World{}.seed);
-  if (!valley) {
+  auto session = game_core::make_winter_session(game_core::World{}.seed);
+  if (!session) {
     std::cerr << "Failed to initialize Alder Valley\n";
     return EXIT_FAILURE;
   }
   if (argc == 1) {
-    return run_window(valley->world);
+    return run_window(*session);
   }
   std::cout << "SDL " << major << '.' << SDL_VERSIONNUM_MINOR(version) << '.'
             << SDL_VERSIONNUM_MICRO(version)
-            << ", Alder Valley ready with seed " << valley->world.seed << '\n';
+            << ", Alder Valley ready with seed " << session->state.world.seed
+            << '\n';
   return EXIT_SUCCESS;
 }
 

@@ -1,8 +1,11 @@
 #ifndef CIV_SIM_PLATFORM_SDL3_DESKTOP_HPP
 #define CIV_SIM_PLATFORM_SDL3_DESKTOP_HPP
 
+#include "winter_hud.hpp"
+#include "winter_session.hpp"
 #include "world.hpp"
 
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_render.h>
 
 #include <optional>
@@ -71,11 +74,26 @@ public:
   [[nodiscard]] WindowStep pump(const game_core::World &world);
 
   /**
+   * @brief Process pending mouse, keyboard and window events for an editable
+   *        Alder Valley winter session and present at most one frame.
+   * @param session Playable winter session updated via game_core controls.
+   * @return Running, Closed after quit, or Failed on misuse, click error or
+   *         drawing failure.
+   */
+  [[nodiscard]] WindowStep pump(game_core::WinterSession &session);
+
+  /**
    * @brief Inspect the region currently selected in this window.
    * @return The selected site key, or no value when nothing is selected.
    */
   [[nodiscard]] std::optional<game_core::RegionId>
   selected_region() const noexcept;
+
+  /**
+   * @brief Inspect the winter control box currently focused for keyboard edits.
+   * @return Focused field, or WinterControlField::None when unfocused.
+   */
+  [[nodiscard]] WinterControlField focused_control() const noexcept;
 
   /** @brief Release resources in reverse order. Safe to call repeatedly. */
   void close() noexcept;
@@ -112,6 +130,27 @@ private:
                                                     float &logical_x,
                                                     float &logical_y) const;
 
+  /** @brief Outcome of handling one window lifecycle event. */
+  enum class WindowEventResult { Continue, Closed };
+
+  /**
+   * @brief Apply one window lifecycle event addressed to this view.
+   * @param event Polled SDL event.
+   * @return Closed on close request, Continue otherwise.
+   */
+  [[nodiscard]] WindowEventResult
+  handle_window_event(const SDL_Event &event) noexcept;
+
+  /**
+   * @brief Validate and commit a map pick from logical map coordinates.
+   * @param logical_x Logical horizontal coordinate in [0, 960).
+   * @param logical_y Logical vertical coordinate in [0, 540).
+   * @param world Read-only snapshot checked for region existence.
+   * @return False only when a matched marker key is absent from world.
+   */
+  [[nodiscard]] bool apply_map_pick(float logical_x, float logical_y,
+                                    const game_core::World &world);
+
   /**
    * @brief Update per-window selection from one primary mouse press.
    * @param window_x Horizontal click position in window coordinates.
@@ -124,11 +163,30 @@ private:
                                           const game_core::World &world);
 
   /**
-   * @brief Present a complete valley map or defer an empty drawable.
+   * @brief Route a primary click to winter HUD controls or fall through to map.
+   * @param window_x Horizontal click position in window coordinates.
+   * @param window_y Vertical click position in window coordinates.
+   * @param session Playable winter session updated when clicking HUD controls.
+   * @return False on conversion error or an unregistered matched map region.
+   */
+  [[nodiscard]] bool handle_session_click(float window_x, float window_y,
+                                          game_core::WinterSession &session);
+
+  /**
+   * @brief Forward a key press addressed to this window to the focused control.
+   * @param key SDL keycode from SDL_EVENT_KEY_DOWN.
+   * @param session Playable winter session edited while paused.
+   */
+  void handle_session_key(SDL_Keycode key, game_core::WinterSession &session);
+
+  /**
+   * @brief Present a complete valley map with optional winter HUD controls.
    * @param world Read-only valley snapshot.
+   * @param session Optional winter session for drawing HUD controls.
    * @return False after reporting and cleaning up an SDL failure.
    */
-  [[nodiscard]] bool present(const game_core::World &world);
+  [[nodiscard]] bool present(const game_core::World &world,
+                             const game_core::WinterSession *session);
 
   friend void
   detail::set_coordinate_mapper(DesktopWindow &window,
@@ -138,6 +196,7 @@ private:
   SDL_Renderer *renderer_{nullptr};
   SDL_WindowID id_{0U};
   std::optional<game_core::RegionId> selected_{};
+  WinterControlField focused_{WinterControlField::None};
   detail::WindowToLogicalFn coordinate_mapper_{
       &SDL_RenderCoordinatesFromWindow};
   bool owns_sdl_{false};
