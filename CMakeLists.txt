@@ -257,5 +257,21 @@ if(CIV_SIM_BUILD_DESKTOP)
                 "-DGENERATOR=${CMAKE_GENERATOR}"
                 "-DCXX=${CMAKE_CXX_COMPILER}"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_desktop_target.cmake")
+
+        add_executable(test_window_lifecycle tests/test_window_lifecycle.cpp)
+        target_link_libraries(test_window_lifecycle PRIVATE platform_sdl3 game_core)
+        target_compile_options(test_window_lifecycle PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        # A focused build needs the same staged DLL as the game.
+        if(WIN32 AND sdl_type STREQUAL "SHARED_LIBRARY")
+            add_dependencies(test_window_lifecycle civ_sim)
+        endif()
+        # Keep the dummy driver's presented frames separate from user files.
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/window-lifecycle")
+        add_test(NAME window_lifecycle COMMAND test_window_lifecycle)
+        set_tests_properties(window_lifecycle PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/window-lifecycle"
+            ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_VIDEO_DUMMY_SAVE_FRAMES=1"
+            # Allow slow CI startup but fail a pump that blocks waiting for input.
+            TIMEOUT 15)
     endif()
 endif()
