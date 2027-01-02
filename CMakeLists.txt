@@ -216,6 +216,7 @@ if(CIV_SIM_BUILD_DESKTOP)
 
     add_library(platform_sdl3 STATIC
         src/platform_sdl3/desktop.cpp
+        src/platform_sdl3/valley_labels.cpp
         src/platform_sdl3/valley_view.cpp
     )
     target_include_directories(platform_sdl3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/platform_sdl3")
@@ -285,5 +286,14 @@ if(CIV_SIM_BUILD_DESKTOP)
             add_dependencies(test_valley_map civ_sim)
         endif()
         add_test(NAME valley_map COMMAND test_valley_map)
+
+        # Compose the map and bitmap labels on an offscreen SDL surface.
+        add_executable(test_town_labels tests/test_town_labels.cpp)
+        target_link_libraries(test_town_labels PRIVATE platform_sdl3 game_core)
+        target_compile_options(test_town_labels PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        if(WIN32 AND sdl_type STREQUAL "SHARED_LIBRARY")
+            add_dependencies(test_town_labels civ_sim)
+        endif()
+        add_test(NAME town_labels COMMAND test_town_labels)
     endif()
 endif()

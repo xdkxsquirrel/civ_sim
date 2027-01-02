@@ -190,3 +190,10 @@ Once the CMake project and sources exist, use the following commands and the Pow
 * **Interface** — `src/platform_sdl3/valley_view.hpp` exposes `platform_sdl3::draw_valley(SDL_Renderer &, const game_core::World &)` and the immutable `valley_layout`. Each `SiteMarker` pairs a region ID with its bounds on the 960 × 540 logical canvas. SDL keeps that coordinate space active for overlays and picking.
 * **Behavior** — The window draws the river, both ferry legs, three town emblems and the vacant South Ford. Occupancy comes from the supplied world. Missing regions fail before presentation. Letterboxing preserves the layout across resizes.
 * **Verification** — `cmake --build build/desktop --target test_valley_map test_window_lifecycle` and `ctest --test-dir build/desktop -R '^(valley_map|window_lifecycle)$' --output-on-failure --no-tests=error` check rendered pixels, independent copies, replay and the actual window frames.
+
+### Issue #38 — Place names and selection brackets
+
+* **Date** — 2027-01-01
+* **Interface** — In `src/platform_sdl3/valley_labels.hpp`, call `platform_sdl3::draw_labels(renderer, world, selected)` after `draw_valley` with the same snapshot. An optional `game_core::RegionId` marks one registered site. The window starts with `std::nullopt`.
+* **Behavior** — The embedded 5 × 7 bitmap font labels all four sites, including vacant South Ford. Gold corner brackets leave the marker visible. Invalid keys, missing sites or unsupported glyphs fail before the overlay draws. The caller presents only a successful frame.
+* **Verification** — `cmake --build build/desktop --target test_town_labels test_window_lifecycle` and `ctest --test-dir build/desktop -R '^(town_labels|window_lifecycle)$' --output-on-failure --no-tests=error` check complete names at four output sizes, selection, rejection, replay and window presentation.

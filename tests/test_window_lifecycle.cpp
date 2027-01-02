@@ -52,6 +52,9 @@ constexpr int narrow{240};
     // Narrowing to 240 centers the 135-pixel map between letterbox bars.
     const int roof_x = expected_width == width ? 54 : 40;
     const int roof_y = expected_width == width ? 55 : 64;
+    // The first ivory pixel of Reedbank's R moves with its compact plaque.
+    const int name_x = expected_width == width ? 30 : 17;
+    const int name_y = expected_width == width ? 81 : 82;
     const bool correct = frame != nullptr && frame->w == expected_width &&
                          frame->h == height &&
                          SDL_ReadSurfacePixel(frame, frame->w - 1, frame->h - 1,
@@ -59,7 +62,10 @@ constexpr int narrow{240};
                          red == 0x17 && green == 0x37 && blue == 0x55 &&
                          SDL_ReadSurfacePixel(frame, roof_x, roof_y, &red,
                                               &green, &blue, nullptr) &&
-                         red == 0xff && green == 0x84 && blue == 0x58;
+                         red == 0xff && green == 0x84 && blue == 0x58 &&
+                         SDL_ReadSurfacePixel(frame, name_x, name_y, &red,
+                                              &green, &blue, nullptr) &&
+                         red == 0xff && green == 0xf1 && blue == 0xcb;
     SDL_DestroySurface(frame);
     if (!SDL_RemovePath(files[0]) || !correct) {
       std::cerr << "Invalid or unremovable frame " << files[0] << '\n';
