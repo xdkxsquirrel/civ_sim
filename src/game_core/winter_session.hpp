@@ -25,6 +25,25 @@ enum class WinterRunStatus : std::uint8_t {
   SeasonFailed
 };
 
+/** @brief Role played by an Alder Valley site during the winter shipment. */
+enum class TownWinterRole : std::uint8_t {
+  Exporter,
+  FerryPort,
+  Importer,
+  VacantCrossing
+};
+
+/** @brief Settled winter grain totals for one registered Alder Valley site. */
+struct TownWinterSummary {
+  RegionId region{};
+  TownWinterRole role{TownWinterRole::VacantCrossing};
+  std::uint32_t eaten{0U};
+  std::uint32_t held{0U};
+  std::uint32_t delivered{0U};
+  std::uint32_t missing{0U};
+  std::uint32_t ferry_capacity{0U};
+};
+
 /**
  * @brief Complete caller-owned state for one playable Alder Valley winter.
  *
@@ -81,6 +100,16 @@ set_winter_reserve_target(WinterSession &session,
  *         fails. Any non-Completed result leaves session completely unchanged.
  */
 [[nodiscard]] WinterRunStatus run_one_winter(WinterSession &session) noexcept;
+
+/**
+ * @brief Summarize settled winter grain totals for one registered site.
+ * @param session Read-only completed winter session with committed results.
+ * @param region Stable Alder Valley region key to inspect.
+ * @return Per-town summary on a completed session with a registered valley
+ *         site, or std::nullopt when paused, unsettled, zero or unknown.
+ */
+[[nodiscard]] std::optional<TownWinterSummary>
+summarize_town_winter(const WinterSession &session, RegionId region) noexcept;
 
 } // namespace game_core
 

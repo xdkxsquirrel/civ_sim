@@ -1,6 +1,7 @@
 #include "desktop.hpp"
 #include "valley_labels.hpp"
 #include "valley_view.hpp"
+#include "winter_results.hpp"
 
 #include "alder_valley.hpp"
 
@@ -393,10 +394,14 @@ bool DesktopWindow::handle_session_click(const float window_x,
   case WinterHudClickResult::Outside:
     break;
   }
-  // Clicking outside the HUD bar clears control focus before map picking.
+  // Clicking outside the HUD bar clears control focus before panel/map clicks.
   if (focused_ != WinterControlField::None) {
     focused_ = WinterControlField::None;
     redraw_ = true;
+  }
+  // Clicking inside a visible results panel preserves the active site.
+  if (winter_results_contains(session, selected_, logical_x, logical_y)) {
+    return true;
   }
   return apply_map_pick(logical_x, logical_y, session.state.world);
 }
@@ -453,6 +458,10 @@ bool DesktopWindow::present(const game_core::World &world,
   if (session != nullptr &&
       !draw_winter_controls(*renderer_, *session, focused_, input_error_)) {
     return fail("draw_winter_controls");
+  }
+  if (session != nullptr &&
+      !draw_winter_results(*renderer_, *session, selected_)) {
+    return fail("draw_winter_results");
   }
   if (!SDL_RenderPresent(renderer_)) {
     return fail("SDL_RenderPresent");
