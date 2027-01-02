@@ -135,7 +135,8 @@ using game_core::World;
           WinterEditStatus::Applied) {
     return false;
   }
-  for (const std::int64_t bad : {-1LL, min_i64, max_u32 + 1, max_i64}) {
+  for (const std::int64_t bad :
+       {std::int64_t{-1}, min_i64, max_u32 + 1, max_i64}) {
     if (game_core::set_winter_harvest(*session, bad) !=
             WinterEditStatus::OutOfRange ||
         session->draft.harvest != std::optional<std::int64_t>{100} ||
